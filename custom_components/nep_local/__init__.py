@@ -16,36 +16,15 @@ from .api import NepLocalApiClient
 from .const import DOMAIN
 from .coordinator import NepLocalDataUpdateCoordinator
 from .data import NepLocalData
-from .service_actions import async_setup_services
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .data import NepLocalConfigEntry
 
-PLATFORMS: list[Platform] = [
-    Platform.BINARY_SENSOR,
-    Platform.BUTTON,
-    Platform.FAN,
-    Platform.NUMBER,
-    Platform.SELECT,
-    Platform.SENSOR,
-    Platform.SWITCH,
-]
+PLATFORMS: list[Platform] = [Platform.SENSOR]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-
-
-async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """
-    Register the service actions.
-
-    Returns:
-        True once the actions are registered.
-
-    """
-    async_setup_services(hass)
-    return True
 
 
 async def async_setup_entry(
