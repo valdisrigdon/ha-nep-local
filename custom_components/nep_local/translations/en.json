@@ -2,79 +2,73 @@
   "config": {
     "step": {
       "user": {
-        "description": "If you need help with the configuration have a look at the [documentation]({documentation_url}).",
+        "title": "Receive NEP inverter uploads",
+        "description": "Your inverters upload to {cloud_host}. Point that name at Home Assistant with a DNS override for the inverters, and their uploads arrive here.",
         "data": {
-          "username": "Username",
-          "password": "Password"
+          "inverter_model": "Model uploading to /i.php",
+          "listen_port": "Listener port",
+          "forward_upstream": "Relay uploads to the NEP cloud",
+          "upstream_host": "NEP cloud address"
         },
         "data_description": {
-          "username": "The account name you use to sign in to the device.",
-          "password": "The password for that account. It is stored encrypted and never written to the log."
-        }
-      },
-      "reconfigure": {
-        "description": "Update the credentials for this integration.",
-        "data": {
-          "username": "Username",
-          "password": "Password"
-        },
-        "data_description": {
-          "username": "The account name you use to sign in to the device.",
-          "password": "The password for that account."
-        }
-      },
-      "reauth_confirm": {
-        "title": "Reauthenticate integration",
-        "description": "The credentials for {username} are no longer valid. Provide updated credentials to restore access.",
-        "data": {
-          "username": "Username",
-          "password": "Password"
-        },
-        "data_description": {
-          "username": "The account name you use to sign in to the device.",
-          "password": "The current password for that account."
+          "inverter_model": "The BDM-400 and BDM-800 both upload to /i.php in the same format but with different scales; pick the one you have. The BDM-1200-LV uploads to /t.php and is recognised by itself.",
+          "listen_port": "Port for a separate listener, or 0 for none. Home Assistant's own web server receives the uploads when it serves port 80; otherwise the listener needs port 80, or a port that your router forwards the inverter's port 80 traffic to.",
+          "forward_upstream": "Also send every upload to the NEP cloud, so the NEP app keeps showing your production.",
+          "upstream_host": "Where relayed uploads go. Keep {cloud_host} unless Home Assistant's own DNS also points that name at Home Assistant; then enter the cloud's IP address instead."
         }
       }
     },
     "error": {
-      "cannot_connect": "Unable to connect to the server.",
-      "invalid_auth": "The username or password is wrong.",
-      "unknown": "An unknown error occurred."
+      "port_is_home_assistant": "Home Assistant's own web server uses this port and already receives the uploads on it. Enter 0 for no listener.",
+      "port_unavailable": "Another program is using this port.",
+      "invalid_host": "Enter a host name or an IP address."
     },
     "abort": {
-      "already_configured": "This entry is already configured."
+      "single_instance_allowed": "NEP Local is already set up; one entry receives the uploads of every inverter."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Integration options",
-        "description": "Adjust how this integration interprets the device.",
+        "title": "NEP Local options",
+        "description": "Changing these reloads the integration.",
         "data": {
-          "filter_replacement_threshold": "Filter replacement threshold"
+          "inverter_model": "Model uploading to /i.php",
+          "listen_port": "Listener port",
+          "forward_upstream": "Relay uploads to the NEP cloud",
+          "upstream_host": "NEP cloud address"
         },
         "data_description": {
-          "filter_replacement_threshold": "Report that the filter needs replacing once its remaining life drops below this percentage."
+          "inverter_model": "The BDM-400 and BDM-800 both upload to /i.php in the same format but with different scales; pick the one you have. The BDM-1200-LV uploads to /t.php and is recognised by itself.",
+          "listen_port": "Port for a separate listener, or 0 for none. Home Assistant's own web server receives the uploads when it serves port 80; otherwise the listener needs port 80, or a port that your router forwards the inverter's port 80 traffic to.",
+          "forward_upstream": "Also send every upload to the NEP cloud, so the NEP app keeps showing your production.",
+          "upstream_host": "Where relayed uploads go. Keep {cloud_host} unless Home Assistant's own DNS also points that name at Home Assistant; then enter the cloud's IP address instead."
         }
+      }
+    },
+    "error": {
+      "port_is_home_assistant": "Home Assistant's own web server uses this port and already receives the uploads on it. Enter 0 for no listener.",
+      "port_unavailable": "Another program is using this port.",
+      "invalid_host": "Enter a host name or an IP address."
+    }
+  },
+  "selector": {
+    "inverter_model": {
+      "options": {
+        "bdm-400": "BDM-400",
+        "bdm-800": "BDM-800"
       }
     }
   },
   "exceptions": {
-    "authentication_failed": {
-      "message": "Authentication failed during the data update."
-    },
-    "update_failed": {
-      "message": "Failed to fetch data from the device."
+    "listen_failed": {
+      "message": "Cannot listen for inverter uploads on port {port}: {error}"
     }
   },
-  "entity": {
-    "sensor": {
-      "filter_life": {
-        "name": "Filter life remaining"
-      },
-      "runtime": {
-        "name": "Total runtime"
-      }
+  "issues": {
+    "upstream_loop": {
+      "title": "Relayed uploads would come back to Home Assistant",
+      "description": "Home Assistant resolves {host} to {address}, which is in your own network, so relaying an upload to the NEP cloud would send it back to Home Assistant. No upload is relayed until this is fixed. Limit the DNS override for {host} to the inverters, or enter the NEP cloud's public IP address as the cloud address in the NEP Local options."
     }
   }
 }

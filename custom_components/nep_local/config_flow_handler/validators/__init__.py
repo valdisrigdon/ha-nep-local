@@ -1,5 +1,5 @@
 """Validators for config flow inputs."""
 
-from .credentials import validate_credentials
+from .options import suggested_listen_port, validate_options
 
-__all__ = ["validate_credentials"]
+__all__ = ["suggested_listen_port", "validate_options"]

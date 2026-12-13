@@ -1,9 +1,0 @@
-{
-  "entity": {
-    "sensor": {
-      "filter_life": {
-        "default": "mdi:air-filter"
-      }
-    }
-  }
-}

@@ -2,10 +2,22 @@
 
 from logging import Logger, getLogger
 
+from .api.protocol import InverterModel
+
 LOGGER: Logger = getLogger(__package__)
 
 DOMAIN = "nep_local"
-ATTRIBUTION = "Data provided by http://jsonplaceholder.typicode.com/"
+MANUFACTURER = "Northern Electric Power (NEP)"
 
-CONF_FILTER_REPLACEMENT_THRESHOLD = "filter_replacement_threshold"
-DEFAULT_FILTER_REPLACEMENT_THRESHOLD = 10
+CONF_INVERTER_MODEL = "inverter_model"
+CONF_LISTEN_PORT = "listen_port"
+CONF_FORWARD_UPSTREAM = "forward_upstream"
+CONF_UPSTREAM_HOST = "upstream_host"
+
+# Models whose uploads go to /i.php; the configured one sets the scales of its power and energy fields. The option
+# stores the lowercase name, as selector options must be lowercase to be translated.
+IPHP_MODELS = (InverterModel.BDM_400, InverterModel.BDM_800)
+DEFAULT_INVERTER_MODEL = InverterModel.BDM_400
+DEFAULT_FORWARD_UPSTREAM = False
+# The port the inverter posts to; the listener only opens it when Home Assistant's own web server does not.
+INVERTER_PORT = 80

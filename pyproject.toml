@@ -56,6 +56,11 @@ filterwarnings = [
     # never from this integration, so they would only mask Core's upstream work.
     "ignore:Setting custom ClientSession\\..* attribute is discouraged:DeprecationWarning",
     "ignore:Inheritance class .* from web\\.Application is discouraged:DeprecationWarning",
+    # homeassistant/components/http/ stores `app["hass"]` and a per-request flag under string keys, which aiohttp
+    # 3.14 warns about; they fire whenever a test sets up the http component or posts to it, which this integration's
+    # upload endpoints need.
+    "ignore:It is recommended to use web\\.AppKey instances for keys:aiohttp.web_exceptions.NotAppKeyWarning",
+    "ignore:It is recommended to use web\\.RequestKey instances for keys:aiohttp.web_exceptions.NotAppKeyWarning",
     # backoff, pinned by Core through aiogithubapi for the frontend, calls a helper Python 3.14 deprecates; it fires
     # on import of homeassistant.components.frontend, before any test runs.
     "ignore:'asyncio\\.iscoroutinefunction' is deprecated:DeprecationWarning:backoff\\._decorator",

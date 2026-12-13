@@ -1,14 +1,16 @@
-"""Options flow for nep_local."""
+"""Options flow for nep_local: change the setup answers; the entry reloads with them."""
 
 from typing import Any
 
+from custom_components.nep_local.api import UPSTREAM_HOST
 from homeassistant import config_entries
 
 from .schemas import get_options_schema
+from .validators import suggested_listen_port, validate_options
 
 
 class NepLocalOptionsFlow(config_entries.OptionsFlowWithReload):
-    """Let the user tune how the integration interprets the device after setup."""
+    """Edit the model, the listener port and the relay settings."""
 
     async def async_step_init(
         self,
@@ -21,13 +23,34 @@ class NepLocalOptionsFlow(config_entries.OptionsFlowWithReload):
             The form, or the stored options.
 
         """
+        errors: dict[str, str] = {}
+
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            options, errors = await validate_options(self.hass, user_input, own_port=self._listener_port())
+            if not errors:
+                return self.async_create_entry(title="", data=options)
 
         return self.async_show_form(
             step_id="init",
-            data_schema=get_options_schema(self.config_entry.options),
+            data_schema=get_options_schema(
+                user_input or self.config_entry.options, listen_port=suggested_listen_port(self.hass)
+            ),
+            errors=errors,
+            description_placeholders={"cloud_host": UPSTREAM_HOST},
         )
+
+    def _listener_port(self) -> int | None:
+        """
+        Return the port the entry's listener holds; the listener restarts on reload, so that port counts as free.
+
+        Returns:
+            The port, or None when the entry is not loaded or has no listener.
+
+        """
+        if self.config_entry.state is not config_entries.ConfigEntryState.LOADED:
+            return None
+        listener = self.config_entry.runtime_data.listener
+        return listener.port if listener is not None else None
 
 
 __all__ = ["NepLocalOptionsFlow"]
