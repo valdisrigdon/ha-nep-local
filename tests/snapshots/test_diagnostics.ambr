@@ -1,0 +1,102 @@
+# serializer version: 1
+# name: test_diagnostics_match_snapshot
+  dict({
+    'entry': dict({
+      'minor_version': 1,
+      'options': dict({
+        'forward_upstream': False,
+        'inverter_model': 'bdm-400',
+        'listen_port': 0,
+        'upstream_host': 'www.nepviewer.net',
+      }),
+      'state': 'ConfigEntryState.LOADED',
+      'version': 1,
+    }),
+    'inverters': list([
+      dict({
+        'current': True,
+        'decoded': dict({
+          'ac_frequency_hz': 60.0,
+          'ac_power_w': 200.0,
+          'daily_energy_wh': 300.0,
+          'dc_current_ch1_a': 0.0,
+          'dc_current_ch2_a': 3.0,
+          'endpoint': '/i.php',
+          'mode_word': 6,
+          'model': 'BDM-400',
+          'pv_input_energy_wh': list([
+            0.0,
+            0.0,
+            0.0,
+          ]),
+          'pv_input_power_w': list([
+            0.0,
+            0.0,
+            0.0,
+          ]),
+          'reactive_power_var': -2.0,
+          'serial_number': '**REDACTED**',
+          'status_code': 0,
+          'temperature_c': 42.1,
+          'voltage_v': 240.0,
+        }),
+        'derived': dict({
+          'dc_current_a': 3.0,
+          'error_state': 'ok',
+          'operating_mode': 'generating',
+        }),
+        'inverter': '12***78',
+        'raw_hex': '7926004014ffffffffffffffff1c00c3c3c3c3xxxxxxxx0000204e00180000001e003c7210dc05060038ff2e48',
+      }),
+      dict({
+        'current': True,
+        'decoded': dict({
+          'ac_frequency_hz': 60.1015625,
+          'ac_power_w': 99.296875,
+          'daily_energy_wh': 64.6,
+          'dc_current_ch1_a': 0.0,
+          'dc_current_ch2_a': 0.0,
+          'endpoint': '/t.php',
+          'mode_word': 60421,
+          'model': 'BDM-1200-LV',
+          'pv_input_energy_wh': list([
+            20.4,
+            20.4,
+            20.4,
+          ]),
+          'pv_input_power_w': list([
+            32.34375,
+            33.7890625,
+            33.125,
+          ]),
+          'reactive_power_var': 0.0,
+          'serial_number': '**REDACTED**',
+          'status_code': 0,
+          'temperature_c': 28.15,
+          'voltage_v': 136.71875,
+        }),
+        'derived': dict({
+          'dc_current_a': 0.0,
+          'error_state': 'ok',
+          'operating_mode': None,
+        }),
+        'inverter': 'de***ef',
+        'raw_hex': '793e004014ffffffffffffffff34002813c1f0xxxxxxxx0000ee09891b200800011a3cff0a130005ec891b3c0306009a1b61030600581b500306000000000000009c89024e',
+      }),
+    ]),
+    'receiving': dict({
+      'home_assistant_port': 8123,
+      'iphp_model': 'BDM-400',
+      'listener_port': None,
+      'relay_host': None,
+    }),
+    'uploads': dict({
+      'accepted': 2,
+      'last_rejection': None,
+      'last_relay_error': None,
+      'rejected': 0,
+      'relay_failures': 0,
+      'relayed': 0,
+    }),
+  })
+# ---
