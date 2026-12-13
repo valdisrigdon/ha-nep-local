@@ -7,7 +7,9 @@ How to write one: the `blueprint-decisions` skill, `references/decision-records.
 
 ## In force
 
-None yet.
+| Record                                                                          | Decision                                                 | Rule |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------- | ---- |
+| [20261213-clean-room-protocol-decoder](20261213-clean-room-protocol-decoder.md) | Decode the NEP payloads with a clean-room implementation | —    |
 
 ## History
 
