@@ -33,18 +33,26 @@ The states are `ok`, `grid_loss`, `anti_islanding_sync` and `unknown`; the UI sh
 
 ### Notify when the inverter stops reporting during the day
 
-At night the sensors go unavailable by design. In daylight, an unavailable inverter usually means a DNS or network
-change.
+At night the inverter stops reporting by design. In daylight, an inverter that has not reported for a while usually
+means a DNS or network change. **Last upload** keeps the time of its latest upload, so the check compares it with
+the clock. It fires once when the inverter goes quiet during the day, and once in the morning if it never came back:
 
 ```yaml
 automation:
   - alias: "Inverter silent in daylight"
     triggers:
-      - trigger: state
-        entity_id: sensor.nep_bdm_1200_lv_deadbeef_power
-        to: "unavailable"
-        for: "00:30:00"
+      - trigger: template
+        value_template: >-
+          {{ now() - as_datetime(states('sensor.nep_bdm_1200_lv_deadbeef_last_upload'), now())
+             > timedelta(minutes=30) }}
+      - trigger: sun
+        event: sunrise
+        offset: "02:00:00"
     conditions:
+      - condition: template
+        value_template: >-
+          {{ now() - as_datetime(states('sensor.nep_bdm_1200_lv_deadbeef_last_upload'), now())
+             > timedelta(minutes=30) }}
       - condition: sun
         after: sunrise
         after_offset: "02:00:00"
@@ -53,7 +61,9 @@ automation:
     actions:
       - action: notify.notify
         data:
-          message: "The solar inverter has not reported for 30 minutes."
+          message: >-
+            The solar inverter last reported
+            {{ relative_time(as_datetime(states('sensor.nep_bdm_1200_lv_deadbeef_last_upload'))) }} ago.
 ```
 
 ### Notify when a BDM-800 runs hot
