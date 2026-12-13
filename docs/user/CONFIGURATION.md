@@ -1,236 +1,94 @@
 # Configuration Reference
 
-This document describes all configuration options and settings available in the NEP Local custom integration.
+All settings are made in the UI. NEP Local has one entry, which receives the uploads of every inverter.
 
-## Integration Configuration
+## Options
 
-### Initial Setup Options
+Set during setup, changed later with **Settings** → **Devices & Services** → **NEP Local** → **Configure**. Saving
+reloads the integration.
 
-These options are configured during initial setup via the Home Assistant UI.
+| Option                         | Default                    | Description                                                                                                                                                                                                                        |
+| ------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model uploading to /i.php      | BDM-400                    | The BDM-400 and BDM-800 send the same format with different scales; this picks the scales for every `/i.php` inverter. A BDM-800 decoded as a BDM-400 reads about 21 % low on power and 13 % low on energy.                        |
+| Listener port                  | 0 or 80, whichever applies | A port for the integration's own listener, or 0 for none. Not needed when Home Assistant's web server is on port 80. See [Getting Started](./GETTING_STARTED.md#1-which-port-takes-the-uploads).                                   |
+| Relay uploads to the NEP cloud | Off                        | Also send each upload, unchanged, to the NEP cloud. The inverter never waits for the cloud: it gets its answer from Home Assistant either way.                                                                                     |
+| NEP cloud address              | `www.nepviewer.net`        | Where relayed uploads go. A name that resolves to an address in your own network is refused, as it would send uploads back to Home Assistant; enter the cloud's public IP address instead when Home Assistant's DNS is overridden. |
 
-#### Connection Settings
+Changing the model renames nothing: entity IDs and history stay. Values recorded before the change keep the old scale.
 
-| Option      | Type    | Required | Default | Description                                  |
-| ----------- | ------- | -------- | ------- | -------------------------------------------- |
-| **Host**    | string  | Yes      | -       | Hostname or IP address of the device/service |
-| **Port**    | integer | No       | 8080    | Connection port                              |
-| **API Key** | string  | Yes\*    | -       | Authentication key or token                  |
-| **Use SSL** | boolean | No       | false   | Enable HTTPS connection                      |
+## Sensors
 
-\*Required if the device/service requires authentication.
+Each inverter is a device, identified by the serial number in its uploads. Entity IDs follow the device name, for
+example `sensor.nep_bdm_1200_lv_deadbeef_power`.
 
-#### Update Settings
+### Every model
 
-| Option   | Type   | Required | Default  | Description                                |
-| -------- | ------ | -------- | -------- | ------------------------------------------ |
-| **Name** | string | No       | "Device" | Friendly name for the integration instance |
+| Sensor           | Unit | Category   | Description                                                                                                                                                |
+| ---------------- | ---- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Power            | W    |            | AC output power                                                                                                                                            |
+| Energy today     | Wh   |            | Energy produced today. The inverter resets it in the morning, when it wakes, not at midnight; the Energy dashboard handles that.                           |
+| Temperature      | °C   | Diagnostic | The inverter's internal (DSP) temperature                                                                                                                  |
+| Grid frequency   | Hz   | Diagnostic | Counted against the inverter's own clock, which can read a few tenths of a percent low                                                                     |
+| Grid status      |      | Diagnostic | OK, grid lost, reconnecting to the grid, or unknown                                                                                                        |
+| Internal voltage | V    | Diagnostic | **Disabled by default.** An internal voltage, not the grid's: on the BDM-800 it rests at half the grid's peak voltage when idle and falls as output rises. |
 
-### Options Flow (Reconfiguration)
+### BDM-1200-LV (`/t.php`)
 
-After initial setup, you can modify settings:
+| Sensor                    | Unit | Description                                                 |
+| ------------------------- | ---- | ----------------------------------------------------------- |
+| PV input 1-3 power        | W    | The AC power from each PV input; the three add up to Power  |
+| PV input 1-3 energy today | Wh   | Each input's energy today; the three add up to Energy today |
 
-1. Go to **Settings** → **Devices & Services**
-2. Find "NEP Local"
-3. Click **Configure**
-4. Modify settings
-5. Click **Submit**
+The energy counters advance in steps of 3.4 Wh. That scale is provisional: it was fitted to a 3-hour capture. If the
+NEP app's daily total differs, please open an issue with both numbers.
 
-**Available options:**
+### BDM-400 and BDM-800 (`/i.php`)
 
-- Filter replacement threshold: the remaining filter life, in percent, below which the filter replacement warning turns on
-- Name/identifier
-- Connection timeout
-- Additional features (device-specific)
+| Sensor                     | Unit | Category   | Description                                                                                                                                |
+| -------------------------- | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| DC current                 | A    |            | Total DC input current                                                                                                                     |
+| Operating mode             |      | Diagnostic | Deep sleep, awake standby, active standby or generating                                                                                    |
+| DC current channel 1 and 2 | A    | Diagnostic | **Disabled by default.** The BDM-800's two inputs; which byte is which input has not been confirmed. Channel 1 is always 0 on the BDM-400. |
+| Reactive power             | var  | Diagnostic | **Disabled by default.** Reported where reactive power was expected, but it does not behave like it.                                       |
 
-## Entity Configuration
+### Availability
 
-### Entity Customization
+A sensor is unavailable before its inverter's first upload since Home Assistant started, and again once the inverter
+has missed about three uploads: after 15 minutes for the BDM-1200-LV and 50 for the others. Inverters stop uploading
+at night, so overnight the sensors are unavailable; that is expected.
 
-Customize entities via the UI or `configuration.yaml`:
+## Repairs
 
-#### Via Home Assistant UI
-
-1. Go to **Settings** → **Devices & Services** → **Entities**
-2. Find and click the entity
-3. Click the settings icon
-4. Modify:
-   - Entity ID
-   - Name
-   - Icon
-   - Device class (for applicable entities)
-   - Area assignment
-
-#### Via configuration.yaml
-
-```yaml
-homeassistant:
-  customize:
-    sensor.device_name_sensor:
-      friendly_name: "Custom Sensor Name"
-      icon: mdi:custom-icon
-      unit_of_measurement: "units"
-```
-
-### Disabling Entities
-
-If you don't need certain entities:
-
-1. Go to **Settings** → **Devices & Services** → **Entities**
-2. Find the entity
-3. Click it, then click **Settings** icon
-4. Toggle **Enable entity** off
-
-Disabled entities won't update or consume resources.
-
-## Actions
-
-The integration provides the following actions:
-
-### `nep_local.refresh_data`
-
-Fetch the current device state immediately instead of waiting for the next poll.
-
-**Action data:**
-
-| Parameter         | Type   | Required | Description                        |
-| ----------------- | ------ | -------- | ---------------------------------- |
-| `config_entry_id` | string | Yes      | The configuration entry to refresh |
-
-The action returns `refreshed_at`, `success` and `value_count`, so an automation can react to
-whether the refresh actually produced data.
-
-**Example:**
-
-```yaml
-action: nep_local.refresh_data
-data:
-  config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
-```
-
-### Using actions in automations
-
-```yaml
-automation:
-  - alias: "Refresh at sunset"
-    trigger:
-      - trigger: sun
-        event: sunset
-    action:
-      - action: nep_local.refresh_data
-        data:
-          config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
-```
-
-## Advanced Configuration
-
-### Multiple Instances
-
-You can add multiple instances of this integration for different devices:
-
-1. Go to **Settings** → **Devices & Services**
-2. Click **+ Add Integration**
-3. Search for "NEP Local"
-4. Configure with different connection details
-
-Each instance creates separate entities with unique entity IDs.
-
-### Network Configuration
-
-If the device is on a different network or behind a firewall:
-
-- Ensure ports are open (default: 8080)
-- Configure port forwarding if needed
-- Consider VPN for remote access
-- Some devices may require static IP addresses
-
-### Polling Behavior
-
-The integration polls the device at a fixed interval chosen to suit it; the interval is not configurable. To fetch
-the current state sooner, call the `refresh_data` action, or use Home Assistant's
-[polling options](https://www.home-assistant.io/common-tasks/general/#defining-a-custom-polling-interval) to disable
-polling and drive updates from an automation.
+**Relayed uploads would come back to Home Assistant** appears when Home Assistant itself resolves the NEP cloud's name
+to an address in your network. No upload is relayed until it is fixed: limit the DNS override to the inverters, or
+enter the cloud's public IP address as the NEP cloud address. The issue clears with the next successful relay, or
+when relaying is turned off.
 
 ## Diagnostic Data
 
-The integration provides diagnostic data for troubleshooting:
+**Settings** → **Devices & Services** → **NEP Local** → 3 dots menu → **Download diagnostics** gives:
 
-1. Go to **Settings** → **Devices & Services**
-2. Find "NEP Local"
-3. Click on the device
-4. Click **Download Diagnostics**
+- the options, Home Assistant's web server port and the listener's port
+- counts of accepted and rejected uploads and of relayed and failed relays, with the last error of each
+- each inverter's latest upload, decoded and as raw hex
 
-Diagnostic data includes:
+The serial number is masked to its first and last two digits and blanked out of the raw hex. The file is safe to
+attach to an issue.
 
-- Connection status
-- Last update timestamp
-- API response data
-- Entity states
-- Error history
+## Troubleshooting
 
-**Privacy note:** Diagnostic data may contain sensitive information. Review before sharing.
+### The entry is waiting to retry
 
-## Blueprints
+With a listener port set, the entry retries while another program holds the port; its error names the port. Free the
+port, or choose another one in the options and redirect port 80 to it on your router.
 
-The integration works with Home Assistant Blueprints for reusable automations:
+### No device appears
 
-### Example Blueprint
-
-```yaml
-blueprint:
-  name: NEP Local Alert
-  description: Send notification when sensor exceeds threshold
-  domain: automation
-  input:
-    sensor_entity:
-      name: Sensor
-      selector:
-        entity:
-          domain: sensor
-          integration: nep_local
-    threshold:
-      name: Threshold
-      selector:
-        number:
-          min: 0
-          max: 100
-
-trigger:
-  - trigger: numeric_state
-    entity_id: !input sensor_entity
-    above: !input threshold
-
-action:
-  - action: notify.notify
-    data:
-      message: "Sensor exceeded threshold!"
-```
-
-## Configuration Examples
-
-See [EXAMPLES.md](./EXAMPLES.md) for complete automation and dashboard examples.
-
-## Troubleshooting Configuration
-
-### Config Entry Fails to Load
-
-If the integration fails to load after configuration:
-
-1. Check Home Assistant logs for errors
-2. Verify connection details are correct
-3. Test connectivity from Home Assistant to the device
-4. Try removing and re-adding the integration
-
-### Options Don't Save
-
-If configuration changes aren't persisted:
-
-1. Check for validation errors in the UI
-2. Ensure values are within allowed ranges
-3. Review logs for detailed error messages
-4. Try restarting Home Assistant
+Look at `uploads.accepted` in the diagnostics. If it is 0, the uploads are not reaching Home Assistant: check the DNS
+override in your DNS server's query log, and check the port (see [Getting Started](./GETTING_STARTED.md)). If
+`uploads.rejected` grows instead, the uploads arrive but do not decode; please open an issue with the diagnostics.
 
 ## Related Documentation
 
-- [Getting Started](./GETTING_STARTED.md) - Installation and initial setup
-- [Examples](./EXAMPLES.md) - Automation and dashboard examples
-- [GitHub Issues](https://github.com/valdisrigdon/ha-nep-local/issues) - Report problems
+- [Getting Started](./GETTING_STARTED.md): installation and getting the uploads to Home Assistant
+- [Examples](./EXAMPLES.md): the Energy dashboard, automations and dashboard cards

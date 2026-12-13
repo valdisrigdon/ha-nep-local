@@ -28,38 +28,29 @@ Uncomment and customize these badges if you want to use them:
 
 ## ✨ Features
 
-- **Easy Setup**: Simple configuration through the UI - no YAML required
-- **Air Quality Monitoring**: Track AQI and PM2.5 levels in real-time
-- **Filter Management**: Monitor filter life and get replacement alerts
-- **Smart Control**: Adjust fan speed, target humidity, and operating modes
-- **Child Lock**: Safety feature to prevent accidental changes
+NEP microinverters upload their telemetry to the NEP cloud, `www.nepviewer.net`, over plain HTTP. Point that name at
+Home Assistant for the inverters, and NEP Local receives the uploads itself: no cloud account, no polling, no MQTT
+broker, and no add-on.
 
-<details>
-<summary><strong>Setup and maintenance features</strong></summary>
+- **Local push**: each upload updates the sensors the moment it arrives, every 5 minutes (BDM-1200-LV) or 10 minutes
+  (BDM-400, BDM-800)
+- **Every inverter is found by itself**: one entry receives the uploads of all of them, and each becomes a device with
+  its first upload
+- **The NEP app keeps working if you want it to**: uploads can be relayed to the NEP cloud unchanged
+- **Keeps the inverter's clock set**: every upload is answered with Home Assistant's local time, as the cloud would
 
-- **Diagnostic Info**: View filter life, runtime hours, and device statistics
-- **Reconfigurable**: Change credentials anytime without removing the integration
-- **Options Flow**: Choose when the filter replacement warning turns on
-- **Custom Actions**: Advanced control with built-in actions
+| Model       | Upload   | Sensors                                                                                    |
+| ----------- | -------- | ------------------------------------------------------------------------------------------ |
+| BDM-1200-LV | `/t.php` | Power and energy today, in total and for each of the 3 PV inputs                           |
+| BDM-800     | `/i.php` | Power, energy today, DC current and operating mode                                         |
+| BDM-400     | `/i.php` | Power, energy today, DC current and operating mode                                         |
+| All         |          | Temperature, grid frequency and grid status (diagnostic); a few uncertain values, disabled |
 
-</details>
-
-**This integration will set up the following platforms.**
-
-| Platform        | Description                                              |
-| --------------- | -------------------------------------------------------- |
-| `sensor`        | Air quality index (AQI), PM2.5, filter life, and runtime |
-| `binary_sensor` | API connection status and filter replacement alert       |
-| `switch`        | Child lock and LED display controls                      |
-| `select`        | Fan speed selection (Low/Medium/High/Auto)               |
-| `number`        | Target humidity setting (30-80%)                         |
-| `button`        | Reset filter timer after replacement                     |
-| `fan`           | Air purifier fan control with speed settings             |
-
-> [!TIP]
-> **Interactive Demo:** The entities are interconnected for demonstration.
-> Press the **Reset Filter Timer** button to see **Filter Life Remaining** update to 100%.
-> Changing the **Air Purifier** fan speed syncs the **Fan Speed** select, and vice versa.
+The field map and the calibration of every scale come from the reverse engineering published by
+[nep-local-gw](https://github.com/valdisrigdon/nep-local-gw), the Rust gateway this integration replaces. The decoder
+itself is an independent, clean-room implementation of those findings; see the License section. The
+BDM-1200-LV energy scale (3.4 Wh per count) is provisional: it was fitted to a 3-hour capture and has not yet been
+checked against the NEP app's daily total.
 
 ## 🚀 Quick Start
 
@@ -73,12 +64,7 @@ In the Marketplace, open this repository and select **Download**. It loads right
 
 Click the button below to open this repository in the Marketplace:
 
-[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=ha-nep-local&category=integration)
-
-An installation made through HACS earlier carries over to the Marketplace on its own.
-
-> [!NOTE]
-> The My Home Assistant redirect will first take you to a landing page. Click the button there to open your Home Assistant instance.
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=valdisrigdon&repository=ha-nep-local&category=integration)
 
 <details>
 <summary><strong>Manual Installation (Advanced)</strong></summary>
@@ -92,204 +78,98 @@ If you prefer not to use the Marketplace:
 </details>
 <!-- ha-marketplace:exclude-end -->
 
-### Step 2: Add and Configure the Integration
-
-**Important:** Install the integration first (see Step 1).
-
-#### Option 1: One-Click Setup (Quick)
-
-Click the button below to open the configuration dialog:
+### Step 2: Add the Integration
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=nep_local)
 
-Follow the setup wizard:
+Or go to **Settings** → **Devices & Services** → **+ Add Integration** and search for "NEP Local". The form asks:
 
-1. Enter your username
-2. Enter your password
-3. Click Submit
+| Field                          | What to enter                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Model uploading to /i.php      | BDM-400 or BDM-800. The BDM-1200-LV uploads to `/t.php` and is recognised without this.            |
+| Listener port                  | 0 when Home Assistant serves port 80 (the form suggests it); otherwise 80. See Step 3.             |
+| Relay uploads to the NEP cloud | On to keep the NEP app up to date as well.                                                         |
+| NEP cloud address              | Keep `www.nepviewer.net`, unless Home Assistant's own DNS also points that name at Home Assistant. |
 
-That's it! The integration will start loading your data.
+### Step 3: Send the Uploads to Home Assistant
 
-#### Option 2: Manual Configuration
+The inverter posts to port 80 of whatever `www.nepviewer.net` resolves to. Two things have to be true:
 
-1. Go to **Settings** → **Devices & Services**
-2. Click **"+ Add Integration"**
-3. Search for "NEP Local"
-4. Follow the same setup steps as Option 1
+1. **The inverter resolves `www.nepviewer.net` to Home Assistant.** Add a DNS override on your router or DNS server,
+   for the inverters only (see below).
+2. **Something answers on port 80 of Home Assistant**:
+   - **Home Assistant's own web server serves port 80**, the default for a new Home Assistant OS installation since
+     2026.8: it receives the uploads directly. Set the listener port to 0.
+   - **It serves another port, such as 8123**: set the listener port to 80, and the integration listens there itself.
+   - **Port 80 is taken by something else** (a reverse proxy, another app): set the listener port to a free one, such
+     as 7676, and add a destination NAT rule on your router that sends the inverters' TCP traffic for port 80 to that
+     port of Home Assistant.
 
-### Step 3: Adjust Settings (Optional)
+**Keep the override to the inverters.** If Home Assistant resolves `www.nepviewer.net` to itself too, relaying would
+send every upload back to Home Assistant. The integration refuses to and raises a repair issue; either scope the
+override to the inverters or enter the cloud's public IP address as the NEP cloud address.
 
-After setup, you can adjust options:
+<details>
+<summary><strong>Pi-hole: an override for the inverters only</strong></summary>
 
-1. Go to **Settings** → **Devices & Services**
-2. Find **NEP Local**
-3. Click **Configure** to adjust:
-   - Update interval (how often to refresh data)
-   - Enable debug logging
+1. In **Group Management** → **Groups**, add a group, for example `nep-inverters`.
+2. In **Clients**, add each inverter by its IP address, and make it a member of `nep-inverters` only.
+3. In **Domains**, add a regex deny rule for the `nep-inverters` group, with your Home Assistant's address:
 
-You can also **Reconfigure** your credentials anytime without removing the integration.
+   ```text
+   ^www\.nepviewer\.net$;reply=192.168.1.231
+   ```
 
-### Step 4: Start Using!
+The `;reply=` extension answers with that address instead of blocking. Every other client, Home Assistant included,
+still resolves the real cloud.
 
-The integration creates several entities for your air purifier:
-
-- **Sensors**: Air quality index, PM2.5 levels, filter life remaining, total runtime
-- **Binary Sensors**: API connection status, filter replacement alert
-- **Switches**: Child lock, LED display control
-- **Select**: Fan speed (Low/Medium/High/Auto)
-- **Number**: Target humidity (30-80%)
-- **Button**: Reset filter timer
-- **Fan**: Air purifier fan control
-
-Find all entities in **Settings** → **Devices & Services** → **NEP Local** → click on the device.
+</details>
 
 ## Available Entities
 
-### Sensors
+Each inverter is a device named `NEP <model> <serial>`, for example `NEP BDM-1200-LV deadbeef`.
 
-- **Air Quality Index (AQI)**: Real-time air quality measurement (0-500 scale)
-  - Includes air quality category (Good/Moderate/Unhealthy/etc.)
-  - Health recommendations based on current AQI
-- **PM2.5**: Fine particulate matter concentration in µg/m³
-- **Filter Life Remaining** (Diagnostic): Shows remaining filter life as percentage
-- **Total Runtime** (Diagnostic): Total operating hours of the device
+| Entity                     | Models      | Notes                                                                                 |
+| -------------------------- | ----------- | ------------------------------------------------------------------------------------- |
+| Power                      | all         | AC output, W                                                                          |
+| Energy today               | all         | Wh; resets each morning. Use it in the Energy dashboard as solar production.          |
+| PV input 1-3 power         | BDM-1200-LV | Each input's share of the AC output; the three add up to Power                        |
+| PV input 1-3 energy today  | BDM-1200-LV | Each input's share of Energy today                                                    |
+| DC current                 | /i.php      | Total DC input current                                                                |
+| Operating mode             | /i.php      | Deep sleep, standby or generating (diagnostic)                                        |
+| Temperature                | all         | Internal (DSP) temperature (diagnostic). The BDM-800 throttles itself at about 57 °C. |
+| Grid frequency             | all         | Diagnostic                                                                            |
+| Grid status                | all         | OK, grid lost, or reconnecting (diagnostic)                                           |
+| Internal voltage           | all         | Disabled by default: an internal value, **not** grid voltage                          |
+| DC current channel 1 and 2 | /i.php      | Disabled by default: which byte is which channel is not confirmed                     |
+| Reactive power             | /i.php      | Disabled by default: almost certainly not reactive power                              |
 
-### Binary Sensors
-
-- **API Connection**: Shows whether the connection to the API is active
-  - On: Connected and receiving data
-  - Off: Connection lost or authentication failed
-  - Shows update interval and API endpoint information
-- **Filter Replacement Needed**: Alerts when filter needs replacement
-  - Shows estimated days remaining
-  - Turns on when filter life is low
-
-### Switches
-
-- **Child Lock**: Prevents accidental button presses on the device
-  - Icon changes based on state (locked/unlocked)
-- **LED Display**: Enable/disable the LED display
-  - Disabled by default - enable in entity settings if needed
-
-### Select
-
-- **Fan Speed**: Choose from Low, Medium, High, or Auto
-  - Icon changes dynamically based on selected speed
-  - Auto mode adjusts speed based on air quality
-  - Syncs bidirectionally with the Air Purifier fan entity
-
-### Number
-
-- **Target Humidity**: Set desired humidity level (30-80%)
-  - Adjustable in 5% increments
-  - Displayed as a slider in the UI
-
-### Button
-
-- **Reset Filter Timer**: Reset the filter life to 100%
-  - Press to reset after replacing the filter
-  - Instantly updates the Filter Life Remaining sensor
-
-### Fan
-
-- **Air Purifier**: Control the air purifier fan speed and power
-  - Three speed levels: Low, Medium, High
-  - Syncs bidirectionally with the Fan Speed select entity
-  - Turn on/off functionality
-
-## Custom Actions
-
-The integration provides actions for advanced automation:
-
-### `nep_local.your_action_name`
-
-Perform a custom action (customize this for your needs).
-
-<details>
-<summary><strong>Example</strong></summary>
-
-```yaml
-action: nep_local.your_action_name
-data:
-  # Add your parameters here
-```
-
-</details>
-
-### `nep_local.refresh_data`
-
-Manually refresh data from the API without waiting for the update interval.
-
-<details>
-<summary><strong>Example</strong></summary>
-
-```yaml
-action: nep_local.refresh_data
-data:
-  config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A # your config entry; the action editor lets you pick it
-```
-
-</details>
-
-Use these actions in automations or scripts for more control.
+Sensors go unavailable once an inverter misses about three uploads (15 minutes for the BDM-1200-LV, 50 for the
+others), which is normal at night. Inverters seen before come back unavailable after a restart and fill in with
+their next upload.
 
 ## Configuration Options
 
-### During Setup
-
-| Name     | Required | Description           |
-| -------- | -------- | --------------------- |
-| Username | Yes      | Your account username |
-| Password | Yes      | Your account password |
-
-### After Setup (Options)
-
-You can change these anytime by clicking **Configure**:
-
-| Name             | Default | Description                |
-| ---------------- | ------- | -------------------------- |
-| Update Interval  | 1 hour  | How often to refresh data  |
-| Enable Debugging | Off     | Enable extra debug logging |
+**Settings** → **Devices & Services** → **NEP Local** → **Configure** changes the answers from setup; the integration
+reloads with them.
 
 ## Troubleshooting
 
-### Authentication Issues
+### Nothing arrives
 
-#### Reauthentication
+1. Download the diagnostics (below) and look at `uploads`: `accepted` and `rejected` count what reached Home Assistant.
+2. Check that the inverter resolves `www.nepviewer.net` to Home Assistant: your DNS server's query log shows the
+   inverter's lookups and the answer it got.
+3. With a listener, check the entry loaded: a port that is taken leaves it retrying, with the port in its error.
 
-If your credentials expire or change, Home Assistant will automatically prompt you to reauthenticate:
+### Switching from nep-local-gw
 
-1. Go to **Settings** → **Devices & Services**
-2. Look for **"Action Required"** or **"Configuration Required"** message on the integration
-3. Click **"Reconfigure"** or follow the prompt
-4. Enter your updated credentials
-5. Click Submit
-
-The integration will automatically resume normal operation with the new credentials.
-
-#### Manual Credential Update
-
-You can also update credentials at any time without waiting for an error:
-
-1. Go to **Settings** → **Devices & Services**
-2. Find **NEP Local**
-3. Click the **3 dots menu** → **Reconfigure**
-4. Enter new username/password
-5. Click Submit
-
-#### Connection Status
-
-Monitor your connection status with the **API Connection** binary sensor:
-
-- **On** (Connected): Integration is receiving data normally
-- **Off** (Disconnected): Connection lost or authentication failed
-  - Check the binary sensor attributes for diagnostic information
-  - Verify credentials if authentication failed
-  - Check network connectivity
+The MQTT gateway and this integration name their entities differently. Remove the gateway's MQTT devices, stop the
+gateway or its app, and use the new **Energy today** sensor in the Energy dashboard. The DC voltage, DC power and
+efficiency sensors of the gateway are gone: the inverter does not report them, and the gateway computed them from AC
+power under an assumed 96 % efficiency.
 
 ### Enable Debug Logging
-
-To enable debug logging for this integration, add a `logger` entry to your `configuration.yaml`:
 
 <details>
 <summary><strong>Debug logging configuration</strong></summary>
@@ -301,6 +181,8 @@ logger:
     custom_components.nep_local: debug
 ```
 
+Each upload is then logged with its power and energy, and an upload that does not decode with its raw bytes.
+
 </details>
 
 <details>
@@ -309,27 +191,10 @@ logger:
 1. Go to **Settings** → **Devices & Services** → **NEP Local**
 2. Open the **3 dots menu** and select **Download diagnostics**
 
+The file holds each inverter's latest upload, decoded and as raw hex, with the serial number masked. Attach it to an
+issue about a value that looks wrong.
+
 </details>
-
-### Common Issues
-
-#### Authentication Errors
-
-If you receive authentication errors:
-
-1. Verify your username and password are correct
-2. Check that your account has the necessary permissions
-3. Wait for the automatic reauthentication prompt, or manually reconfigure
-4. Check the API Connection binary sensor for status
-
-#### Device Not Responding
-
-If your device is not responding:
-
-1. Check the **API Connection** binary sensor - it should be "On"
-2. Check your network connection
-3. Verify the device is powered on
-4. Check the integration diagnostics (see **Download diagnostics** above)
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -443,12 +308,15 @@ script/develop          # Home Assistant runs at http://localhost:8123
 > details rather than implying checks that were not performed. See the blueprint's [`AI_POLICY.md`](AI_POLICY.md) for
 > guidance.
 >
-> - **AI assistance:** limited / substantial / predominant
-> - **Human review:** complete / partial / spot-checked / not performed
-> - **Automated tests:** [describe or state "not performed"]
-> - **Real-device or service testing:** [describe or state "not performed"]
-> - **Work behind it:** [devices or accounts tested, how long it has been maintained, or state "not stated"]
-> - **Maturity and known limitations:** [describe]
+> - **AI assistance:** predominant — written by Claude; the protocol decoder by a separate clean-room session
+> - **Human review:** pending
+> - **Automated tests:** unit and integration tests with full line coverage, against live packet captures with the
+>   serial numbers anonymized
+> - **Real-device or service testing:** the decoder's scales were calibrated on a live BDM-800 and BDM-1200-LV in the
+>   Rust gateway; this integration has so far only received replayed captures in a development instance
+> - **Work behind it:** the reverse engineering of nep-local-gw, 2026
+> - **Maturity and known limitations:** early; the BDM-1200-LV energy scale is provisional and the BDM-400 scales were
+>   never checked against a meter
 >
 > If you encounter unexpected behavior, please [open an issue](../../issues) on GitHub.
 >
@@ -459,6 +327,17 @@ script/develop          # Home Assistant runs at http://localhost:8123
 ## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+The protocol was reverse-engineered by the contributors of
+[nep-local-gw](https://github.com/valdisrigdon/nep-local-gw) (GPL-3.0): Nic0w, who wrote the original gateway,
+Michael Cronnelly, kaibae19 and Valdis Rigdon. This integration's decoder does not contain their code: it was written
+in a clean room from a facts-only description of the protocol, as recorded in
+[docs/development/clean-room](docs/development/clean-room/README.md).
+
+The project scaffolding comes from
+[jpawlowski/hacs.integration_blueprint](https://github.com/jpawlowski/hacs.integration_blueprint), © 2025 Julian
+Pawlowski, under the MIT License; its notice is kept in
+[LICENSES/MIT-hacs-integration-blueprint.txt](LICENSES/MIT-hacs-integration-blueprint.txt).
 
 ---
 
@@ -474,10 +353,10 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 [maintenance-shield]: https://img.shields.io/badge/maintainer-%40valdisrigdon-blue.svg?style=for-the-badge
 [releases-shield]: https://img.shields.io/github/release/valdisrigdon/ha-nep-local.svg?style=for-the-badge
 [releases]: https://github.com/valdisrigdon/ha-nep-local/releases
-[user_profile]: https://github.com/jpawlowski
+[user_profile]: https://github.com/valdisrigdon
 
 <!-- Optional badge definitions - uncomment if needed:
-[buymecoffee]: https://www.buymeacoffee.com/jpawlowski
+[buymecoffee]: https://www.buymeacoffee.com/valdisrigdon
 [buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
 [discord]: https://discord.gg/Qa5fW2R
 [discord-shield]: https://img.shields.io/discord/330944238910963714.svg?style=for-the-badge
