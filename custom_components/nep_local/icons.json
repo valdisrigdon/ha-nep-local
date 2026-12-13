@@ -1,0 +1,35 @@
+{
+  "entity": {
+    "sensor": {
+      "error_state": {
+        "default": "mdi:transmission-tower",
+        "state": {
+          "grid_loss": "mdi:transmission-tower-off",
+          "anti_islanding_sync": "mdi:transmission-tower-import",
+          "unknown": "mdi:alert-circle-outline"
+        }
+      },
+      "operating_mode": {
+        "default": "mdi:solar-power",
+        "state": {
+          "deep_sleep": "mdi:sleep",
+          "awake_standby": "mdi:power-sleep",
+          "active_standby": "mdi:power-standby",
+          "generating": "mdi:solar-power-variant"
+        }
+      },
+      "dc_current": {
+        "default": "mdi:solar-panel"
+      },
+      "dc_current_channel": {
+        "default": "mdi:solar-panel"
+      },
+      "pv_power": {
+        "default": "mdi:solar-panel"
+      },
+      "pv_energy": {
+        "default": "mdi:solar-panel"
+      }
+    }
+  }
+}

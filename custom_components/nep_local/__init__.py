@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
     from .data import NepLocalConfigEntry
 
-PLATFORMS: list[Platform] = []
+PLATFORMS: list[Platform] = [Platform.SENSOR]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 

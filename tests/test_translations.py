@@ -62,13 +62,14 @@ async def entity_translations(hass: HomeAssistant) -> dict[str, Any]:
 async def test_every_option_has_a_state_translation(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
-    init_integration: MockConfigEntry,
+    inverters: MockConfigEntry,
     entity_translations: dict[str, Any],
 ) -> None:
     """Each option of an enum sensor or a select is translated, so no raw code reaches the UI."""
+    assert er.async_entries_for_config_entry(entity_registry, inverters.entry_id), "no entities to check"
     missing = [
         f"entity.{entry.domain}.{entry.translation_key}.state.{option}"
-        for entry in er.async_entries_for_config_entry(entity_registry, init_integration.entry_id)
+        for entry in er.async_entries_for_config_entry(entity_registry, inverters.entry_id)
         if (state := hass.states.get(entry.entity_id)) is not None
         for option in state.attributes.get("options") or []
         if option not in _translation(entity_translations, entry).get("state", {})
@@ -92,11 +93,11 @@ async def _platform_attributes(hass: HomeAssistant, domains: set[str]) -> set[tu
 async def test_every_attribute_has_a_display_name(
     hass: HomeAssistant,
     entity_registry: er.EntityRegistry,
-    init_integration: MockConfigEntry,
+    inverters: MockConfigEntry,
     entity_translations: dict[str, Any],
 ) -> None:
     """Each attribute the integration adds has a translated display name, not the raw key."""
-    entries = er.async_entries_for_config_entry(entity_registry, init_integration.entry_id)
+    entries = er.async_entries_for_config_entry(entity_registry, inverters.entry_id)
     platform_attributes = await _platform_attributes(hass, {entry.domain for entry in entries})
 
     missing = [
