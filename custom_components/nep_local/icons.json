@@ -29,6 +29,9 @@
       },
       "pv_energy": {
         "default": "mdi:solar-panel"
+      },
+      "last_upload": {
+        "default": "mdi:upload-network-outline"
       }
     }
   }

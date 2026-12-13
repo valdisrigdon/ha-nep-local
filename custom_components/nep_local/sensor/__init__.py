@@ -3,7 +3,8 @@ Sensor platform for nep_local.
 
 Inverters are not configured; each one appears with its first upload. An inverter seen before keeps its device in
 the registry, and its sensors are created again at startup from that device, unavailable until it next reports, so
-that its history and dashboards carry on across restarts and nights.
+that its history and dashboards carry on across restarts and nights. Each inverter also gets a "Last upload" sensor
+(last_upload.py) that stays available when the others do not.
 """
 
 from typing import TYPE_CHECKING
@@ -15,6 +16,7 @@ from homeassistant.helpers import device_registry as dr
 
 from .descriptions import BY_ENDPOINT
 from .entity import NepLocalSensor
+from .last_upload import LAST_UPLOAD, NepLocalLastUploadSensor
 
 # Read-only platform: the coordinator already serializes updates.
 PARALLEL_UPDATES = 0
@@ -39,7 +41,13 @@ async def async_setup_entry(
     def add_inverter(serial_hex: str, model: InverterModel) -> None:
         known.add(serial_hex)
         async_add_entities(
-            NepLocalSensor(coordinator, description, serial_hex, model) for description in BY_ENDPOINT[model.endpoint]
+            [
+                *(
+                    NepLocalSensor(coordinator, description, serial_hex, model)
+                    for description in BY_ENDPOINT[model.endpoint]
+                ),
+                NepLocalLastUploadSensor(coordinator, LAST_UPLOAD, serial_hex, model),
+            ]
         )
 
     for serial_hex, model in _registered_inverters(hass, entry, coordinator):

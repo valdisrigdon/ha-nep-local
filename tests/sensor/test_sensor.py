@@ -37,7 +37,13 @@ def _value(hass: HomeAssistant, entity_id: str) -> float:
     return float(state.state)
 
 
-@pytest.mark.usefixtures("entity_registry_enabled_by_default", "inverters")
+@pytest.fixture
+def frozen_clock(freezer: FrozenDateTimeFactory) -> None:
+    """Pin the clock before the uploads, so the "Last upload" times in the snapshot do not change."""
+    freezer.move_to("2026-12-11T14:04:27+00:00")
+
+
+@pytest.mark.usefixtures("frozen_clock", "entity_registry_enabled_by_default", "inverters")
 async def test_entities_match_snapshot(
     hass: HomeAssistant, entity_registry: er.EntityRegistry, snapshot: SnapshotAssertion
 ) -> None:

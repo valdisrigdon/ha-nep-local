@@ -110,6 +110,9 @@
       },
       "pv_energy": {
         "name": "PV input {input} energy today"
+      },
+      "last_upload": {
+        "name": "Last upload"
       }
     }
   },
