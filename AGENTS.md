@@ -90,9 +90,8 @@ Any Python, YAML, JSON or Markdown file: `blueprint.python`, `blueprint.yaml`, `
 This repository's release path for the Marketplace:
 [`blueprint-release`](.agents/skills/blueprint-release/SKILL.md#publishing-in-the-marketplace-here).
 
-Two one-time skills exist for a fresh repository and remove themselves as their final step:
-[`blueprint-scaffold`](.agents/skills/blueprint-scaffold/SKILL.md) (turn the template into an integration for one real
-device) and [`blueprint-import`](.agents/skills/blueprint-import/SKILL.md) (migrate an existing integration in).
+A one-time skill exists for a fresh repository and removes itself as its final step:
+[`blueprint-import`](.agents/skills/blueprint-import/SKILL.md) (migrate an existing integration in).
 
 `script/skills-check` validates skills.
 
