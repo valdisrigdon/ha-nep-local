@@ -28,6 +28,29 @@ scripts apply it themselves.
 **Tools of your own** go in `mise.local.toml`, which git ignores. Tools the integration itself needs go in
 `.config/mise/conf.d/project.toml`, which the template sync leaves alone; `mise.toml` belongs to the blueprint.
 
+### Checking a change
+
+The same commands run locally, in the git hooks and in CI:
+
+| Command             | What it does                                                                              | Time   |
+| ------------------- | ----------------------------------------------------------------------------------------- | ------ |
+| `script/lint`       | Formats and fixes: ruff, prettier, markdownlint, yamllint, shellcheck, codespell and more | ~1 min |
+| `script/type-check` | pyright over the integration                                                              | ~10 s  |
+| `script/hassfest`   | Home Assistant's manifest and translation validation                                      | ~10 s  |
+| `script/test tests` | The integration's tests, unit and integration                                             | ~5 s   |
+| `script/test`       | The same plus `script/tests/`, the template's tooling tests                               | ~1 min |
+| `script/check`      | lint, type-check and hassfest in check mode, changing nothing                             |        |
+
+`script/setup/bootstrap` installs three git hooks:
+
+- **pre-commit** runs the formatters and linters on the staged files.
+- **commit-msg** checks the message against Conventional Commits (`blueprint.commit-message`).
+- **pre-push** (`script/push-gate`) runs `script/lint-check` and `script/type-check` on the pushed commit, then the
+  integration tests through `script/hooks/push-gate.post.sh`.
+
+`script/test --cov-report term-missing` lists the lines no test reaches; the integration is fully covered, so a new
+uncovered line shows up at once.
+
 ### What only the dev container has
 
 | In the dev container                                                                    | On your own machine                                                                                                          |
