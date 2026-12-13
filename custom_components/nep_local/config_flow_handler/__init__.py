@@ -1,8 +1,8 @@
 """
 Config flow handler package for nep_local.
 
-- config_flow.py: user setup, reconfigure and reauth
-- options_flow.py: post-setup options
+- config_flow.py: the user step that creates the single entry
+- options_flow.py: the same questions, after setup
 - schemas/: probatio schemas for the forms
 - validators/: validation of user input
 """
