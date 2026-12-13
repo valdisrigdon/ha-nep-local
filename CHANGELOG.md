@@ -1,0 +1,18 @@
+# Changelog
+
+## [0.1.1](https://github.com/valdisrigdon/ha-nep-local/compare/v0.1.0...v0.1.1) (2026-12-13)
+
+
+### 🎉 What's new
+
+* **api:** decode NEP inverter uploads ([801d55b](https://github.com/valdisrigdon/ha-nep-local/commit/801d55b91baa7111ff0dfa10cf9732126924e738))
+* **api:** relay uploads to the NEP cloud ([4f7b498](https://github.com/valdisrigdon/ha-nep-local/commit/4f7b4987006521cc6171f17ac130dfce90b0c2bd))
+* **api:** serve uploads on a port of their own ([f192c09](https://github.com/valdisrigdon/ha-nep-local/commit/f192c09eb1179dd588c9fd2b7c7b447529becdbd))
+* **coordinator:** receive inverter uploads in Home Assistant ([8efad51](https://github.com/valdisrigdon/ha-nep-local/commit/8efad51a8dc7be0bf280e3253bbac2e7444b68c6))
+* **diagnostics:** report uploads with the serial number masked ([39e343b](https://github.com/valdisrigdon/ha-nep-local/commit/39e343b108667f4f239f4da3ecd66b75fad4efc1))
+* **sensor:** report each inverter as a device with sensors ([2aea18f](https://github.com/valdisrigdon/ha-nep-local/commit/2aea18fc865e23cf0140afc5755ae7c79ae7815f))
+
+
+### 📦 Updated dependencies
+
+* run the integration tests before every push ([658baf9](https://github.com/valdisrigdon/ha-nep-local/commit/658baf98da232747ad546c712cf54b08689f5913))
