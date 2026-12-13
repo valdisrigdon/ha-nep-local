@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/valdisrigdon/ha-nep-local/compare/v0.1.1...v0.1.2) (2026-12-13)
+
+
+### 🎉 What's new
+
+* **sensor:** report when each inverter last uploaded ([aa979de](https://github.com/valdisrigdon/ha-nep-local/commit/aa979de17f4f95cd6d7c38df88b2849d83dd5ed5))
+
 ## [0.1.1](https://github.com/valdisrigdon/ha-nep-local/compare/v0.1.0...v0.1.1) (2026-12-13)
 
 
