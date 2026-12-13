@@ -1,0 +1,7 @@
+{
+  "name": "NEP Local",
+  "zip_release": true,
+  "filename": "nep_local.zip",
+  "hide_default_branch": true,
+  "homeassistant": "2026.12.0"
+}

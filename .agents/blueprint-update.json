@@ -1,0 +1,11 @@
+{
+  "identity": {
+    "domain": "nep_local",
+    "title": "NEP Local",
+    "prefix": "NepLocal",
+    "owner": "valdisrigdon",
+    "repository": "ha-nep-local",
+    "author": "Valdis Rigdon"
+  },
+  "skipped": ["readme-seals"]
+}

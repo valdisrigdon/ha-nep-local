@@ -1,0 +1,17 @@
+{
+  "domain": "nep_local",
+  "name": "NEP Local",
+  "categories": [
+    "energy.solar_batteries"
+  ],
+  "codeowners": [
+    "@valdisrigdon"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/valdisrigdon/ha-nep-local",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/valdisrigdon/ha-nep-local/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
