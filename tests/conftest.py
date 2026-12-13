@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, load_fixture, load_json_object_fixture
+from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.nep_local.api import UPSTREAM_HOST
 from custom_components.nep_local.api.upstream import RelayResult, UpstreamRelay
@@ -108,3 +109,25 @@ async def init_integration(
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     return config_entry
+
+
+@pytest.fixture
+async def inverters(
+    hass: HomeAssistant,
+    hass_client_no_auth: ClientSessionGenerator,
+    init_integration: MockConfigEntry,
+    uploads: dict[str, bytes],
+) -> MockConfigEntry:
+    """
+    Receive one upload in each format: a BDM-400 on /i.php (serial 12345678) and a BDM-1200-LV on /t.php (deadbeef).
+
+    Returns:
+        The loaded config entry, now with both inverters' devices and sensors.
+
+    """
+    client = await hass_client_no_auth()
+    for path, upload in (("/i.php", "bdm400"), ("/t.php", "bdm1200lv")):
+        response = await client.post(path, data=uploads[upload])
+        assert response.status == 200
+    await hass.async_block_till_done()
+    return init_integration

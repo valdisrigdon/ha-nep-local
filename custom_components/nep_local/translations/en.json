@@ -60,6 +60,59 @@
       }
     }
   },
+  "entity": {
+    "sensor": {
+      "ac_power": {
+        "name": "Power"
+      },
+      "daily_energy": {
+        "name": "Energy today"
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "ac_frequency": {
+        "name": "Grid frequency"
+      },
+      "error_state": {
+        "name": "Grid status",
+        "state": {
+          "ok": "OK",
+          "grid_loss": "Grid lost",
+          "anti_islanding_sync": "Reconnecting to the grid",
+          "unknown": "Unknown"
+        }
+      },
+      "internal_voltage": {
+        "name": "Internal voltage"
+      },
+      "dc_current": {
+        "name": "DC current"
+      },
+      "dc_current_channel": {
+        "name": "DC current channel {channel}"
+      },
+      "operating_mode": {
+        "name": "Operating mode",
+        "state": {
+          "deep_sleep": "Deep sleep",
+          "awake_standby": "Awake standby",
+          "active_standby": "Active standby",
+          "generating": "Generating",
+          "unknown": "Unknown"
+        }
+      },
+      "reactive_power": {
+        "name": "Reactive power"
+      },
+      "pv_power": {
+        "name": "PV input {input} power"
+      },
+      "pv_energy": {
+        "name": "PV input {input} energy today"
+      }
+    }
+  },
   "exceptions": {
     "listen_failed": {
       "message": "Cannot listen for inverter uploads on port {port}: {error}"
