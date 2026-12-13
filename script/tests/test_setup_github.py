@@ -107,7 +107,14 @@ def test_public_repository_gets_the_free_security_features(repository: Path) -> 
     patch = next(call for call in calls if call.startswith("api -X PATCH repos/owner/repo "))
     body = json.loads(patch.split("--input - ", 1)[1])
     assert body["security_and_analysis"]["secret_scanning_push_protection"] == {"status": "enabled"}
-    assert (body["allow_squash_merge"], body["allow_merge_commit"], body["allow_rebase_merge"]) == (True, False, True)
+    # The merge methods follow this repository's ruleset, whatever it allows.
+    rules = json.loads((repository / ".github" / "rulesets" / "main.json").read_text(encoding="utf-8"))["rules"]
+    methods = next(rule["parameters"]["allowed_merge_methods"] for rule in rules if rule["type"] == "pull_request")
+    assert (body["allow_squash_merge"], body["allow_merge_commit"], body["allow_rebase_merge"]) == (
+        "squash" in methods,
+        "merge" in methods,
+        "rebase" in methods,
+    )
     assert body["squash_merge_commit_title"] == "PR_TITLE"
     assert any("vulnerability-alerts" in call for call in calls)
     assert any("automated-security-fixes" in call for call in calls)
