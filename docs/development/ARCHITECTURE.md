@@ -1,174 +1,87 @@
 # Architecture Overview
 
-This document describes the technical architecture of the NEP Local custom component for Home Assistant.
+NEP Local receives the telemetry NEP microinverters upload to the NEP cloud. Nothing is polled: each upload is pushed
+by the inverter, decoded, stored, and handed to the entities at once.
 
 ## Directory Structure
 
 ```text
 custom_components/nep_local/
-├── __init__.py              # Integration setup and unload
-├── config_flow.py           # Config flow entry point
-├── const.py                 # Constants and configuration keys
-├── coordinator/             # Data update coordinator package
-│   ├── __init__.py          # Exports NepLocalDataUpdateCoordinator
-│   └── base.py              # Main coordinator class
-├── data.py                  # Data classes and type definitions
-├── diagnostics.py           # Diagnostic data for troubleshooting
-├── entity/                  # Base entity package
-│   ├── __init__.py          # Exports NepLocalEntity
-│   └── base.py              # Base entity class implementation
-├── icons.json               # Entity and service action icons
-├── manifest.json            # Integration metadata
-├── repairs.py               # Repair flows for fixing issues
-├── services.yaml            # Service action definitions (legacy filename)
-├── api/                     # External API communication
-│   ├── __init__.py
-│   └── client.py            # API client implementation
-├── config_flow_handler/     # Config flow implementation
-│   ├── __init__.py          # Package exports
-│   ├── config_flow.py       # Main config flow (user, reauth, reconfigure)
-│   ├── options_flow.py      # Options flow
-│   ├── schemas/             # probatio schemas
-│   │   ├── __init__.py      # Schema exports
-│   │   ├── config.py        # Config flow schemas
-│   │   └── options.py       # Options flow schemas
-│   └── validators/          # Input validation
-│       ├── __init__.py      # Validator exports
-│       └── credentials.py   # Credential validation
-├── service_actions/         # Service action implementations
-│   ├── __init__.py          # Registration in async_setup()
-│   └── refresh_data.py      # The refresh_data handler
-├── translations/            # Localization files
-│   └── en.json              # English translations
-└── <platform>/              # Platform-specific implementations
-    ├── __init__.py          # Platform setup and PARALLEL_UPDATES
-    └── <entity>.py          # Entity descriptions and entity class
+├── __init__.py              # async_setup registers the view; async_setup_entry starts the listener
+├── config_flow.py           # Config flow entry point (discovery shim)
+├── const.py                 # Option keys and defaults
+├── data.py                  # Runtime data: the coordinator and the optional listener
+├── diagnostics.py           # Diagnostics, serial numbers masked
+├── icons.json               # Icons for the enum and PV input sensors
+├── manifest.json            # local_push, depends on http, single config entry
+├── api/                     # The protocol; no Home Assistant import
+│   ├── protocol.py          # Decoder for /i.php and /t.php, the time-sync reply
+│   ├── listener.py          # aiohttp server for when Home Assistant does not serve port 80
+│   └── upstream.py          # Raw-TCP relay to the NEP cloud, with the loop guard
+├── coordinator/
+│   ├── base.py              # Push coordinator: latest reading per serial, relay, availability clock
+│   └── view.py              # POST /i.php and /t.php on Home Assistant's own web server
+├── config_flow_handler/
+│   ├── config_flow.py       # The user step; answers are stored as options
+│   ├── options_flow.py      # The same form after setup; reloads the entry
+│   ├── schemas/options.py   # The shared probatio schema
+│   └── validators/options.py # Port and address checks
+├── entity/base.py           # One inverter, one device; availability from the coordinator
+├── sensor/
+│   ├── __init__.py          # Adds sensors per inverter, from the device registry and as new serials appear
+│   ├── descriptions.py      # Sensor descriptions per upload format
+│   └── entity.py            # The sensor entity
+└── translations/en.json
 ```
-
-`entity_utils/` and `utils/` are part of the permitted package set in
-[`AGENTS.md`](../../AGENTS.md) but do not exist until something needs them — an entity helper
-used by three or more entity classes, or an integration-wide utility.
-
-## Core Components
-
-### Data Update Coordinator
-
-**Directory:** `coordinator/`
-
-The coordinator fetches the device state once per interval and hands the same payload to every
-entity, so no entity ever calls the API itself.
-
-**Core functionality:**
-
-- A fixed one-hour update interval (`UPDATE_INTERVAL`), chosen by the developer rather than the user
-- Translation of API client exceptions into `ConfigEntryAuthFailed` and `UpdateFailed`
-- Raising and clearing the repair issue for the deprecated API version
-
-**Key class:** `NepLocalDataUpdateCoordinator` (exported from `coordinator/__init__.py`)
-
-Retries and backoff are **not** implemented here. Home Assistant already retries `UpdateFailed`
-with exponential backoff, and failures are logged by Home Assistant, not by the coordinator.
-
-**Design rationale:**
-
-The coordinator is a package rather than a single file so that transform helpers, a cache or a
-push listener can be added as separate modules once they are needed — each staying under the
-200–400 line guideline and testable on its own.
-
-### API Client
-
-**Directory:** `api/`
-
-Handles all communication with external APIs or devices. Implements:
-
-- Async HTTP requests using `aiohttp`
-- Connection management and timeouts
-- Authentication handling
-- Error translation to custom exceptions
-
-**Key class:** `NepLocalApiClient`
-
-### Config Flow
-
-**Directory:** `config_flow_handler/`
-
-Implements the configuration UI for adding and configuring the integration. The package
-is organized modularly to support complex flows without becoming monolithic.
-
-**Structure:**
-
-- `config_flow.py`: Main flow (user setup, reauth, reconfigure)
-- `options_flow.py`: Options flow for post-setup configuration
-- `schemas/`: probatio schemas for all forms
-- `validators/`: Validation logic separated from flow logic
-
-**Supported flows:**
-
-- Initial user setup with validation
-- Options flow for the filter replacement threshold
-- Reauthentication flow for expired credentials
-- Reconfiguration of the stored credentials
-
-A subentry flow goes in `config_flow_handler/subentry_flow.py` when the integration grows to
-need one; see `haci-config-flow`.
-
-**Key classes:**
-
-- `NepLocalConfigFlowHandler` (main flow)
-- `NepLocalOptionsFlow` (options)
-
-### Base Entity
-
-**Package:** `entity/`
-
-Provides common functionality for all entities in the integration:
-
-- Device information
-- Unique ID generation
-- Coordinator integration
-- Availability tracking
-
-**Key class:** `NepLocalEntity` (in `entity/base.py`)
-
-## Platform Organization
-
-Each platform (sensor, binary_sensor, switch, etc.) follows this pattern:
-
-```text
-<platform>/
-├── __init__.py              # Platform setup: async_setup_entry()
-└── <entity_name>.py         # Individual entity implementation
-```
-
-Platform entities inherit from both:
-
-1. Home Assistant platform base (e.g., `SensorEntity`)
-2. `NepLocalEntity` for common functionality
 
 ## Data Flow
 
 ```text
-┌─────────────────┐
-│  Config Entry   │ ← Created by config flow
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│   Coordinator   │ ← Fetches data from API every 5 min
-└────────┬────────┘
-         │
-         ▼
-    ┌────┴────┐
-    │  Data   │ ← Stored in coordinator.data
-    └────┬────┘
-         │
-    ┌────┴────────────────┐
-    │                     │
-    ▼                     ▼
-┌─────────┐         ┌─────────┐
-│ Sensor  │         │ Switch  │ ← Entities read from coordinator
-└─────────┘         └─────────┘
+inverter ──POST /t.php──▶ Home Assistant's web server (view.py)  ─┐
+         ──POST /i.php──▶ or the integration's listener           ├─▶ coordinator.async_handle_upload(path, body)
+                                                                  ─┘        │
+                ┌──────────────────────────────────────────────────────────┼──────────────────────┐
+                ▼                                                           ▼                      ▼
+        relay to the cloud (background task,              parse_upload → data[serial] =     reply: local time
+        only framed messages, only when enabled)          InverterReading(telemetry, now)   YYYYMMDDHHMMSS
+                                                                            │
+                                                                            ▼
+                                                   sensors of that serial; a new serial adds a device
 ```
+
+Every minute the coordinator hands its data out again, unchanged, so each entity re-checks whether its inverter's
+latest reading is still current; that is what makes the sensors unavailable at dusk.
+
+## Core Components
+
+### Protocol (`api/protocol.py`)
+
+A pure decoder: bytes in, a frozen `Telemetry` dataclass out, or `ProtocolError`. It validates the start byte, the
+fixed header and both checksums, and applies the per-model scales. Field docstrings record what is calibrated and
+what is uncertain. It was written in a clean room from [the protocol specification](clean-room/PROTOCOL.md);
+changes to the protocol's facts go into that document first. Nothing in `api/` imports Home Assistant, so the
+decoder is tested with plain bytes.
+
+### Receiving
+
+The inverter posts to port 80, so the uploads arrive in one of two places, both ending in the same coordinator method:
+
+- `coordinator/view.py` registers `/i.php` and `/t.php` on Home Assistant's own web server, once in `async_setup`,
+  since a view cannot be removed again. It looks the loaded entry up per request and answers 503 while there is none.
+- `api/listener.py` is an aiohttp server on a port of its own, started and stopped with the config entry.
+
+### Coordinator (`coordinator/base.py`)
+
+A `DataUpdateCoordinator[dict[str, InverterReading]]` keyed by the serial number in hexadecimal. Uploads arrive
+through `async_handle_upload`, which calls `async_set_updated_data`; the one-minute update interval only re-evaluates
+availability. The relay runs as a config-entry background task, so the inverter's reply never waits for the cloud; its
+failures are logged once per outage, and a loop raises the `upstream_loop` repair issue.
+
+### Entities
+
+Inverters are not configured: a device appears with an inverter's first upload. At startup the sensor platform
+recreates the sensors of every device the entry already has, so history continues across restarts. Unique IDs are
+`<serial>_<key>`.
 
 ## AI Agent Context
 
@@ -198,42 +111,17 @@ For working with AI coding agents in this repository, see [`AI_AGENTS.md`](./AI_
 
 Architectural and design decisions made during development are records in [decisions/](decisions/README.md).
 
-## Extension Points
-
-To add new functionality:
-
-### Adding a New Platform
-
-1. Create directory: `custom_components/nep_local/<platform>/`
-2. Implement `__init__.py` with `async_setup_entry()`
-3. Create entity classes inheriting from platform base + `NepLocalEntity`
-4. Add platform to `PLATFORMS` in `__init__.py`
-
-### Adding a New Service Action
-
-1. Create service action handler in `service_actions/<service_name>.py`
-2. Define service action in `services.yaml` (legacy filename) with schema
-3. Register service action in `__init__.py:async_setup()` (NOT `async_setup_entry`)
-
-### Modifying Data Structure
-
-1. Update coordinator data type in `coordinator.py`
-2. Adjust API client response parsing in `api/client.py`
-3. Update entity property implementations to match new structure
-
 ## Testing Strategy
 
-- **Unit tests:** Test individual functions and classes in isolation
-- **Integration tests:** Test coordinator with mocked API
-- **Fixtures:** Shared test fixtures in `tests/conftest.py`
-
-Tests mirror the source structure under `tests/`.
+- `tests/api/`: the decoder against the specification's worked examples, a 40-upload live capture and seeded random
+  frames from an independent frame builder; the listener
+  and the relay over real TCP connections on 127.0.0.1
+- `tests/coordinator/`, `tests/sensor/`, `tests/test_*.py`: the integration through Home Assistant — uploads posted to
+  the real view with `hass_client_no_auth`, states and registries asserted, the relay mocked at
+  `UpstreamRelay.async_relay`, entities and diagnostics snapshotted
+- Recorded uploads are in `tests/fixtures/`, with serial numbers anonymized and checksums recomputed
 
 ## Dependencies
 
-Core dependencies (see `manifest.json`):
-
-- `aiohttp` - Async HTTP client
-- Home Assistant 2025.7.0+ - Platform requirements
-
-Development dependencies (see `requirements_dev.txt`, `requirements_test.txt`).
+No PyPI requirements: the decoder is the integration's own, see
+[the decision record](decisions/20261213-clean-room-protocol-decoder.md). Home Assistant's `http` component is a dependency.

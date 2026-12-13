@@ -29,6 +29,25 @@ touch. See [`blueprint-tooling`](.agents/skills/blueprint-tooling/SKILL.md).
 - **Class prefix:** `NepLocal`
 - **Repository:** valdisrigdon/ha-nep-local
 
+**What it is:** a `local_push` hub that receives the telemetry NEP microinverters upload to `www.nepviewer.net`, once
+a DNS override points that name at Home Assistant. Traps worth knowing before changing it:
+
+- The uploads arrive on **two paths** that must stay equivalent: the view on Home Assistant's own web server
+  (`coordinator/view.py`, registered once in `async_setup`) and the optional listener (`api/listener.py`). Both end in
+  `NepLocalDataUpdateCoordinator.async_handle_upload`.
+- **The reply is part of the protocol.** The inverter sets its clock from the body, Home Assistant's local time as
+  `YYYYMMDDHHMMSS`; it is sent even for an upload that does not decode.
+- **The relay must stay byte-exact.** The cloud resets a request with any header beyond `Host`, `Connection` and
+  `Content-Length`, which is why `api/upstream.py` writes raw TCP instead of using aiohttp.
+- **The decoder is a clean-room implementation.** Never copy from nep-local-gw's code or notes (GPL-3.0); a new
+  protocol fact goes into `docs/development/clean-room/PROTOCOL.md` first, with its source, and into the code from
+  there.
+- **Scales and field meanings are calibrated, not guessed.** Change one only with a capture or a reference
+  measurement behind it, and record where it came from in PROTOCOL.md and the field's docstring.
+- **The BDM-1200-LV capture in `tests/fixtures/` is real**; the BDM-400 and BDM-800 frames in `uploads.json` are
+  constructed from the specification. Anonymize a new capture's serial (bytes 19-22) to `0xDEADBEEF` and
+  recompute both trailing checksums before committing it.
+
 ## Where the rules live
 
 Instruction files load automatically for the file you are touching in **GitHub Copilot and VS Code** (via `applyTo`)

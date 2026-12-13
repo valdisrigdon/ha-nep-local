@@ -1,159 +1,108 @@
 # Examples
 
-This page provides ready-to-use examples for automations, dashboards, and blueprints
-with the NEP Local custom integration.
+The entity IDs below use an example BDM-1200-LV, `sensor.nep_bdm_1200_lv_deadbeef_*`. Replace `deadbeef` with your
+inverter's serial number, and the model part for other models.
 
-Replace entity IDs like `sensor.device_name_*` with your actual entity IDs after
-setting up the integration.
+## Energy Dashboard
+
+1. Go to **Settings** → **Dashboards** → **Energy**
+2. Under **Solar panels**, click **Add solar production**
+3. Pick **NEP BDM-1200-LV deadbeef Energy today**
+
+The sensor counts up through the day and resets in the morning; the Energy dashboard reads a drop as a new count and
+adds up the days correctly. With several inverters, add each one's **Energy today**.
 
 ## Automations
 
-### Notify when a sensor exceeds a threshold
+### Notify when the grid is lost
 
 ```yaml
 automation:
-  - alias: "Alert when sensor is high"
-    trigger:
-      - trigger: numeric_state
-        entity_id: sensor.device_name_air_quality
-        above: 100
-    action:
+  - alias: "Inverter lost the grid"
+    triggers:
+      - trigger: state
+        entity_id: sensor.nep_bdm_1200_lv_deadbeef_grid_status
+        to: "grid_loss"
+    actions:
       - action: notify.notify
         data:
-          title: "Air quality alert"
-          message: "Sensor value exceeded 100!"
+          message: "The solar inverter reports a grid loss."
 ```
 
-### Turn on a switch when connectivity is lost
+The states are `ok`, `grid_loss`, `anti_islanding_sync` and `unknown`; the UI shows them translated.
+
+### Notify when the inverter stops reporting during the day
+
+At night the sensors go unavailable by design. In daylight, an unavailable inverter usually means a DNS or network
+change.
 
 ```yaml
 automation:
-  - alias: "React to connectivity loss"
-    trigger:
+  - alias: "Inverter silent in daylight"
+    triggers:
       - trigger: state
-        entity_id: binary_sensor.device_name_connectivity
-        to: "off"
-        for:
-          minutes: 5
-    action:
-      - action: switch.turn_off
-        target:
-          entity_id: switch.device_name_switch
+        entity_id: sensor.nep_bdm_1200_lv_deadbeef_power
+        to: "unavailable"
+        for: "00:30:00"
+    conditions:
+      - condition: sun
+        after: sunrise
+        after_offset: "02:00:00"
+        before: sunset
+        before_offset: "-02:00:00"
+    actions:
+      - action: notify.notify
+        data:
+          message: "The solar inverter has not reported for 30 minutes."
 ```
 
-### Call a service action on schedule
+### Notify when a BDM-800 runs hot
+
+The BDM-800 throttles its output at about 57 °C internal temperature. If it does so every summer afternoon, its
+mounting or airflow is the first thing to check.
 
 ```yaml
 automation:
-  - alias: "Refresh the data every morning"
-    trigger:
-      - trigger: time
-        at: "03:00:00"
-    action:
-      - action: nep_local.refresh_data
+  - alias: "Inverter running hot"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.nep_bdm_800_cafef00d_temperature
+        above: 56
+        for: "00:10:00"
+    actions:
+      - action: notify.notify
         data:
-          config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
-```
-
-### Use a blueprint for threshold alerts
-
-Save this as a blueprint file and import it in Home Assistant:
-
-```yaml
-blueprint:
-  name: NEP Local — Threshold Alert
-  description: Send a notification when a sensor exceeds a configurable threshold.
-  domain: automation
-  input:
-    sensor_entity:
-      name: Sensor
-      selector:
-        entity:
-          domain: sensor
-          integration: nep_local
-    threshold:
-      name: Threshold value
-      selector:
-        number:
-          min: 0
-          max: 1000
-    notify_target:
-      name: Notification service
-      default: notify.notify
-      selector:
-        text:
-
-trigger:
-  - trigger: numeric_state
-    entity_id: !input sensor_entity
-    above: !input threshold
-
-action:
-  - action: !input notify_target
-    data:
-      message: >-
-        {{ state_attr(trigger.entity_id, 'friendly_name') }}
-        exceeded {{ threshold }} (current value: {{ trigger.to_state.state }}).
+          message: "The inverter is at {{ states('sensor.nep_bdm_800_cafef00d_temperature') }} °C and may be throttling."
 ```
 
 ## Dashboard Cards
 
-### Sensor value card
-
-```yaml
-type: sensor
-entity: sensor.device_name_air_quality
-name: Air Quality
-graph: line
-```
-
-### Device summary — entities card
+### Production today
 
 ```yaml
 type: entities
-title: My Device
+title: Solar
 entities:
-  - entity: sensor.device_name_air_quality
-    name: Air Quality
-  - entity: binary_sensor.device_name_connectivity
-    name: Connected
-  - entity: binary_sensor.device_name_filter
-    name: Filter Status
-  - entity: switch.device_name_switch
-    name: Power
-  - entity: select.device_name_fan_speed
-    name: Fan Speed
-  - entity: number.device_name_threshold
-    name: Threshold
+  - entity: sensor.nep_bdm_1200_lv_deadbeef_power
+  - entity: sensor.nep_bdm_1200_lv_deadbeef_energy_today
+  - entity: sensor.nep_bdm_1200_lv_deadbeef_temperature
 ```
 
-### Status badge — multiple entities
-
-```yaml
-type: glance
-title: Device Status
-entities:
-  - entity: binary_sensor.device_name_connectivity
-    name: Online
-  - entity: sensor.device_name_air_quality
-    name: Air Quality
-  - entity: binary_sensor.device_name_filter
-    name: Filter
-show_state: true
-```
-
-### History graph
+### Power per PV input
 
 ```yaml
 type: history-graph
-title: Air Quality (last 24 h)
+title: PV inputs
+hours_to_show: 12
 entities:
-  - entity: sensor.device_name_air_quality
-hours_to_show: 24
+  - entity: sensor.nep_bdm_1200_lv_deadbeef_pv_input_1_power
+  - entity: sensor.nep_bdm_1200_lv_deadbeef_pv_input_2_power
+  - entity: sensor.nep_bdm_1200_lv_deadbeef_pv_input_3_power
 ```
+
+A panel that is shaded, dirty or failing shows up as an input that falls behind the others.
 
 ## Related Documentation
 
-- [Configuration Reference](./CONFIGURATION.md) - All configuration options
-- [Getting Started](./GETTING_STARTED.md) - Installation and initial setup
-- [GitHub Issues](https://github.com/valdisrigdon/ha-nep-local/issues) - Report problems
+- [Getting Started](./GETTING_STARTED.md): installation and getting the uploads to Home Assistant
+- [Configuration Reference](./CONFIGURATION.md): every option and every sensor
