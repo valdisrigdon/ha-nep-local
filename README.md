@@ -140,13 +140,15 @@ Each inverter is a device named `NEP <model> <serial>`, for example `NEP BDM-120
 | Temperature                | all         | Internal (DSP) temperature (diagnostic). The BDM-800 throttles itself at about 57 °C. |
 | Grid frequency             | all         | Diagnostic                                                                            |
 | Grid status                | all         | OK, grid lost, or reconnecting (diagnostic)                                           |
+| Last upload                | all         | When the latest upload arrived (diagnostic); stays available at night                 |
 | Internal voltage           | all         | Disabled by default: an internal value, **not** grid voltage                          |
 | DC current channel 1 and 2 | /i.php      | Disabled by default: which byte is which channel is not confirmed                     |
 | Reactive power             | /i.php      | Disabled by default: almost certainly not reactive power                              |
 
 Sensors go unavailable once an inverter misses about three uploads (15 minutes for the BDM-1200-LV, 50 for the
 others), which is normal at night. Inverters seen before come back unavailable after a restart and fill in with
-their next upload.
+their next upload. **Last upload** is the exception: it stays available and keeps its time across restarts, so it
+always shows when the inverter was last heard from.
 
 ## Configuration Options
 

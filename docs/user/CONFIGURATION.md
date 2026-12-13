@@ -23,14 +23,15 @@ example `sensor.nep_bdm_1200_lv_deadbeef_power`.
 
 ### Every model
 
-| Sensor           | Unit | Category   | Description                                                                                                                                                |
-| ---------------- | ---- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Power            | W    |            | AC output power                                                                                                                                            |
-| Energy today     | Wh   |            | Energy produced today. The inverter resets it in the morning, when it wakes, not at midnight; the Energy dashboard handles that.                           |
-| Temperature      | °C   | Diagnostic | The inverter's internal (DSP) temperature                                                                                                                  |
-| Grid frequency   | Hz   | Diagnostic | Counted against the inverter's own clock, which can read a few tenths of a percent low                                                                     |
-| Grid status      |      | Diagnostic | OK, grid lost, reconnecting to the grid, or unknown                                                                                                        |
-| Internal voltage | V    | Diagnostic | **Disabled by default.** An internal voltage, not the grid's: on the BDM-800 it rests at half the grid's peak voltage when idle and falls as output rises. |
+| Sensor           | Unit | Category   | Description                                                                                                                                                      |
+| ---------------- | ---- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Power            | W    |            | AC output power                                                                                                                                                  |
+| Energy today     | Wh   |            | Energy produced today. The inverter resets it in the morning, when it wakes, not at midnight; the Energy dashboard handles that.                                 |
+| Temperature      | °C   | Diagnostic | The inverter's internal (DSP) temperature                                                                                                                        |
+| Grid frequency   | Hz   | Diagnostic | Counted against the inverter's own clock, which can read a few tenths of a percent low                                                                           |
+| Grid status      |      | Diagnostic | OK, grid lost, reconnecting to the grid, or unknown                                                                                                              |
+| Last upload      |      | Diagnostic | When the inverter's latest upload reached Home Assistant. Stays available at night and keeps its time across restarts; unknown for an inverter never heard from. |
+| Internal voltage | V    | Diagnostic | **Disabled by default.** An internal voltage, not the grid's: on the BDM-800 it rests at half the grid's peak voltage when idle and falls as output rises.       |
 
 ### BDM-1200-LV (`/t.php`)
 
@@ -56,6 +57,9 @@ NEP app's daily total differs, please open an issue with both numbers.
 A sensor is unavailable before its inverter's first upload since Home Assistant started, and again once the inverter
 has missed about three uploads: after 15 minutes for the BDM-1200-LV and 50 for the others. Inverters stop uploading
 at night, so overnight the sensors are unavailable; that is expected.
+
+**Last upload** is the exception. It stays available whether or not the inverter reports, and keeps its time across
+restarts, so it shows when the inverter was last heard from: what tells a quiet night apart from a problem.
 
 ## Repairs
 
