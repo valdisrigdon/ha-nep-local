@@ -317,13 +317,15 @@ How to write it is in [`AI_POLICY.md`](AI_POLICY.md) › _Agents and publication
   `git push`.
 - **One branch per change**, named `<type>/<short-kebab>` (`feat/release-zip-asset`), branched from current `main`;
   never commit on `main`. Do not rename a branch whose pull request is open, and do not reuse one after it was merged.
-- **One logical change per pull request.** An unrelated fix, a drive-by refactor or a dependency bump gets its own: a
-  squash merge makes each pull request one changelog line and one unit to revert.
+- **One logical change per pull request.** An unrelated fix, a drive-by refactor or a dependency bump gets its own, so
+  each pull request stays one unit to review and to revert.
 - **Force push only with `--force-with-lease`**, only on your own branch that nobody else has pulled, and only when
   the developer asked for the push.
-- **Work reaches `main` through a pull request.** Squash is the default and the pull request's title becomes the
-  commit, so it follows the commit subject format. Rebase only a pull request whose commits each pass the _Check each
-  commit_ step, and only when the developer asks.
+- **Work reaches `main` through a pull request, rebase-merged.** This repository allows no squash merge: every commit
+  of a pull request lands on `main` and in the changelog as it is. So each commit must pass the _Check each commit_
+  step and make sense on its own; tidy a branch's working commits (fixup, reorder, reword) before it is merged. The
+  pull request's title still follows the commit subject format. A footer such as `Release-As:` goes in a commit's message,
+  not in the pull request's description, which a rebase merge does not carry.
 - **A pull request still being worked on is a draft** (`gh pr create --draft`); CI skips drafts. Mark it ready
   (`gh pr ready`) once `script/lint`, `script/type-check` and `script/test` pass locally.
 - Updating a branch from `main`, conflicts, splitting mixed work and stacked pull requests:

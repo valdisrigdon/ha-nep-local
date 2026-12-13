@@ -191,9 +191,9 @@ it) so the hook exists in your clone.
 
 ### Work reaches `main` through a pull request
 
-The `main` ruleset takes every change through a pull request, squash-merged by default — what it requires and how to
-relax it is in [REPOSITORY_SETUP.md](REPOSITORY_SETUP.md). That suits agent work: a branch's working commits never reach `main`,
-each change can be reverted as a whole, and release-please reads exactly one commit per change. Open a pull request as
+The `main` ruleset takes every change through a pull request, rebase-merged in this repository — what it requires and how to
+relax it is in [REPOSITORY_SETUP.md](REPOSITORY_SETUP.md). Every commit of a pull request reaches `main` and the
+changelog as it is, so an agent tidies its working commits into reviewable ones before the merge. Open a pull request as
 a draft while an agent still pushes to it; `haci-issue-triage`, or its autonomous run `haci-issues`, walks a
 backlog the same way, one branch and pull request per issue.
 

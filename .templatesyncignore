@@ -95,6 +95,11 @@ CLAUDE.md
 # Scaffolding is done: keep the one-time skill from coming back with the next sync.
 .agents/skills/blueprint-scaffold/
 
+# Rebase-only merges: the main ruleset allows no squash, and the sync must not restore the blueprint's version.
+# The blueprint's test of script/setup/github expected its own ruleset; ours reads the merge methods from the file.
+.github/rulesets/main.json
+script/tests/test_setup_github.py
+
 # ── Project governance ────────────────────────────────────────
 # Shipped once with the blueprint, then owned by the integration maintainer.
 # Template sync must not silently change contribution or AI policies.
