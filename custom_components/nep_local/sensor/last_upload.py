@@ -1,9 +1,10 @@
 """
 The "Last upload" sensor: when each inverter last reported.
 
-Every other sensor goes unavailable once its inverter misses a few uploads, which is what should happen at dusk, but
-it also hides when the inverter was last heard from. This one stays available and keeps that time, across restarts
-too, so a dashboard can show "6 hours ago" and an automation can tell a quiet night from a broken DNS override.
+Once an inverter misses a few uploads, its power reads 0 and its other readings go unavailable, which is what should
+happen at dusk, but none of them says when the inverter was last heard from. This one stays available and keeps
+that time, across restarts too, so a dashboard can show "6 hours ago" and an automation can tell a quiet night from
+a broken DNS override.
 """
 
 from datetime import datetime

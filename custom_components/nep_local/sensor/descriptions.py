@@ -5,6 +5,9 @@ The two formats carry different fields: /i.php (BDM-400, BDM-800) reports DC inp
 (BDM-1200-LV) reports power and energy per PV input. Values the decoder only reconstructs or whose meaning is
 uncertain are diagnostic and disabled by default; see the field docstrings in api/protocol.py.
 
+Each description also says what the sensor shows while the inverter is not reporting, every night (WhenQuiet in
+entity.py): power reads 0, the energy counters keep the day's total until midnight, the rest go unavailable.
+
 Not exposed: the DC voltage, DC power and efficiency the old MQTT gateway reported. The inverter does not report
 them; they were computed from AC power and DC current under an assumed 96 % efficiency, so the efficiency always
 read 96 % and the other two only restated the AC power.
@@ -23,7 +26,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 
-from .entity import NepLocalSensorEntityDescription
+from .entity import NepLocalSensorEntityDescription, WhenQuiet
 
 COMMON: tuple[NepLocalSensorEntityDescription, ...] = (
     NepLocalSensorEntityDescription(
@@ -34,16 +37,18 @@ COMMON: tuple[NepLocalSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
         value_fn=lambda telemetry: telemetry.ac_power_w,
+        when_quiet=WhenQuiet.ZERO,
     ),
     NepLocalSensorEntityDescription(
         key="daily_energy",
         translation_key="daily_energy",
         device_class=SensorDeviceClass.ENERGY,
         native_unit_of_measurement=UnitOfEnergy.WATT_HOUR,
-        # The counter resets every morning; Home Assistant reads any drop of a total_increasing sensor as a reset.
+        # Back to 0 at midnight; Home Assistant reads any drop of a total_increasing sensor as a new count.
         state_class=SensorStateClass.TOTAL_INCREASING,
         suggested_display_precision=0,
         value_fn=lambda telemetry: telemetry.daily_energy_wh,
+        when_quiet=WhenQuiet.DAY_TOTAL,
     ),
     NepLocalSensorEntityDescription(
         key="temperature",
@@ -148,6 +153,7 @@ TPHP: tuple[NepLocalSensorEntityDescription, ...] = tuple(
             state_class=SensorStateClass.MEASUREMENT,
             suggested_display_precision=0,
             value_fn=lambda telemetry, index=index: telemetry.pv_input_power_w[index],
+            when_quiet=WhenQuiet.ZERO,
         ),
         NepLocalSensorEntityDescription(
             key=f"pv{index + 1}_energy",
@@ -158,6 +164,7 @@ TPHP: tuple[NepLocalSensorEntityDescription, ...] = tuple(
             state_class=SensorStateClass.TOTAL_INCREASING,
             suggested_display_precision=0,
             value_fn=lambda telemetry, index=index: telemetry.pv_input_energy_wh[index],
+            when_quiet=WhenQuiet.DAY_TOTAL,
         ),
     )
 )
