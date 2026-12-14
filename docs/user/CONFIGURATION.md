@@ -26,7 +26,7 @@ example `sensor.nep_bdm_1200_lv_deadbeef_power`.
 | Sensor           | Unit | Category   | Description                                                                                                                                                      |
 | ---------------- | ---- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Power            | W    |            | AC output power                                                                                                                                                  |
-| Energy today     | Wh   |            | Energy produced today. The inverter resets it in the morning, when it wakes, not at midnight; the Energy dashboard handles that.                                 |
+| Energy today     | Wh   |            | Energy produced today. Keeps the day's total after sunset and returns to 0 at midnight; the Energy dashboard counts each day correctly.                          |
 | Temperature      | °C   | Diagnostic | The inverter's internal (DSP) temperature                                                                                                                        |
 | Grid frequency   | Hz   | Diagnostic | Counted against the inverter's own clock, which can read a few tenths of a percent low                                                                           |
 | Grid status      |      | Diagnostic | OK, grid lost, reconnecting to the grid, or unknown                                                                                                              |
@@ -52,14 +52,24 @@ NEP app's daily total differs, please open an issue with both numbers.
 | DC current channel 1 and 2 | A    | Diagnostic | **Disabled by default.** The BDM-800's two inputs; which byte is which input has not been confirmed. Channel 1 is always 0 on the BDM-400. |
 | Reactive power             | var  | Diagnostic | **Disabled by default.** Reported where reactive power was expected, but it does not behave like it.                                       |
 
-### Availability
+### At night
 
-A sensor is unavailable before its inverter's first upload since Home Assistant started, and again once the inverter
-has missed about three uploads: after 15 minutes for the BDM-1200-LV and 50 for the others. Inverters stop uploading
-at night, so overnight the sensors are unavailable; that is expected.
+Inverters stop uploading at night. Once an inverter has missed about three uploads (after 15 minutes for the
+BDM-1200-LV and 50 for the others), its sensors show:
 
-**Last upload** is the exception. It stays available whether or not the inverter reports, and keeps its time across
-restarts, so it shows when the inverter was last heard from: what tells a quiet night apart from a problem.
+| Sensors                                                                | While the inverter is quiet                                          |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Power, PV input power                                                  | 0 W                                                                  |
+| Energy today, PV input energy today                                    | The day's total until midnight in Home Assistant's time zone, then 0 |
+| Last upload                                                            | When the latest upload arrived                                       |
+| Temperature, frequency, grid status, DC current and the other readings | Unavailable                                                          |
+
+The same applies before an inverter's first upload after a restart. Energy today is kept across a restart on the
+same day; after a restart past midnight it starts at 0.
+
+The integration does not guess whether it is night: the inverter starts and stops on the light reaching its panels,
+not on the sun, and a dark winter day can keep it silent for hours. **Last upload** is what tells a quiet night
+apart from a problem.
 
 ## Repairs
 

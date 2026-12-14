@@ -132,7 +132,7 @@ Each inverter is a device named `NEP <model> <serial>`, for example `NEP BDM-120
 | Entity                     | Models      | Notes                                                                                 |
 | -------------------------- | ----------- | ------------------------------------------------------------------------------------- |
 | Power                      | all         | AC output, W                                                                          |
-| Energy today               | all         | Wh; resets each morning. Use it in the Energy dashboard as solar production.          |
+| Energy today               | all         | Wh; keeps the day's total overnight, 0 from midnight. Use it in the Energy dashboard. |
 | PV input 1-3 power         | BDM-1200-LV | Each input's share of the AC output; the three add up to Power                        |
 | PV input 1-3 energy today  | BDM-1200-LV | Each input's share of Energy today                                                    |
 | DC current                 | /i.php      | Total DC input current                                                                |
@@ -145,10 +145,10 @@ Each inverter is a device named `NEP <model> <serial>`, for example `NEP BDM-120
 | DC current channel 1 and 2 | /i.php      | Disabled by default: which byte is which channel is not confirmed                     |
 | Reactive power             | /i.php      | Disabled by default: almost certainly not reactive power                              |
 
-Sensors go unavailable once an inverter misses about three uploads (15 minutes for the BDM-1200-LV, 50 for the
-others), which is normal at night. Inverters seen before come back unavailable after a restart and fill in with
-their next upload. **Last upload** is the exception: it stays available and keeps its time across restarts, so it
-always shows when the inverter was last heard from.
+Once an inverter misses about three uploads (15 minutes for the BDM-1200-LV, 50 for the others), which is normal at
+night, its sensors show what is true of a sleeping inverter: **Power** reads 0 W, **Energy today** keeps the day's
+total until midnight and then reads 0, and the diagnostic readings go unavailable. **Last upload** always shows when
+the inverter was last heard from, which tells a quiet night apart from a problem. All of this carries over a restart.
 
 ## Configuration Options
 

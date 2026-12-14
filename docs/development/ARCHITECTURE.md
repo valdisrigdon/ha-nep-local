@@ -50,7 +50,8 @@ inverter ──POST /t.php──▶ Home Assistant's web server (view.py)  ─�
 ```
 
 Every minute the coordinator hands its data out again, unchanged, so each entity re-checks whether its inverter's
-latest reading is still current; that is what makes the sensors unavailable at dusk.
+latest reading is still current. Once it is not, each sensor shows what its description's `WhenQuiet` rule says:
+power reads 0, the energy counters keep the day's total until local midnight, the other readings go unavailable.
 
 ## Core Components
 

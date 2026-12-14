@@ -9,8 +9,8 @@ inverter's serial number, and the model part for other models.
 2. Under **Solar panels**, click **Add solar production**
 3. Pick **NEP BDM-1200-LV deadbeef Energy today**
 
-The sensor counts up through the day and resets in the morning; the Energy dashboard reads a drop as a new count and
-adds up the days correctly. With several inverters, add each one's **Energy today**.
+The sensor counts up through the day, keeps the total in the evening and returns to 0 at midnight; the Energy
+dashboard reads that drop as a new count and adds up the days correctly. With several inverters, add each one's **Energy today**.
 
 ## Automations
 
