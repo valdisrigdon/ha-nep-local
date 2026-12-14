@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/valdisrigdon/ha-nep-local/compare/v0.1.2...v0.1.3) (2026-12-14)
+
+
+### 🎉 What's new
+
+* **sensor:** read 0 W and keep the day's energy when the inverter sleeps ([0fdb217](https://github.com/valdisrigdon/ha-nep-local/commit/0fdb2174653d0d5c3f8b1ca6c33e3d36828a2180))
+
 ## [0.1.2](https://github.com/valdisrigdon/ha-nep-local/compare/v0.1.1...v0.1.2) (2026-12-13)
 
 
