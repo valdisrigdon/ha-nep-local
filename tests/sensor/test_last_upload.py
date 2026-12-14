@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 LAST_UPLOAD = "sensor.nep_bdm_1200_lv_deadbeef_last_upload"
-POWER = "sensor.nep_bdm_1200_lv_deadbeef_power"
+TEMPERATURE = "sensor.nep_bdm_1200_lv_deadbeef_temperature"
 UPLOAD_TIME = "2026-12-11T14:04:27+00:00"
 
 
@@ -84,7 +84,7 @@ async def test_stays_available_when_the_inverter_goes_quiet(
 
     await _tick(hass, freezer, timedelta(hours=10))
 
-    assert hass.states.get(POWER).state == STATE_UNAVAILABLE
+    assert hass.states.get(TEMPERATURE).state == STATE_UNAVAILABLE
     assert hass.states.get(LAST_UPLOAD).state == upload_time.isoformat()
 
 
@@ -113,7 +113,7 @@ async def test_keeps_its_time_across_a_restart(
     await hass.async_block_till_done()
 
     assert hass.states.get(LAST_UPLOAD).state == UPLOAD_TIME
-    assert hass.states.get(POWER).state == STATE_UNAVAILABLE
+    assert hass.states.get(TEMPERATURE).state == STATE_UNAVAILABLE
 
 
 @pytest.mark.usefixtures("mock_relay")

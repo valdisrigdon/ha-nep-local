@@ -4,7 +4,7 @@ Push coordinator for nep_local: it holds the latest upload of every inverter.
 The inverters push; nothing is polled. Each upload, whether it arrives on Home Assistant's own web server or on the
 integration's listener, goes to `async_handle_upload`, which stores it and notifies the entities at once. The
 coordinator's update interval only re-evaluates the entities, so that an inverter which stops reporting — at dusk,
-or when it loses power — goes unavailable instead of showing its last values for ever.
+or when it loses power — stops showing its last readings as if they were current.
 """
 
 from dataclasses import dataclass

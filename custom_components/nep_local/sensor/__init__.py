@@ -2,9 +2,9 @@
 Sensor platform for nep_local.
 
 Inverters are not configured; each one appears with its first upload. An inverter seen before keeps its device in
-the registry, and its sensors are created again at startup from that device, unavailable until it next reports, so
-that its history and dashboards carry on across restarts and nights. Each inverter also gets a "Last upload" sensor
-(last_upload.py) that stays available when the others do not.
+the registry, and its sensors are created again at startup from that device, before it next reports, so that its
+history and dashboards carry on across restarts and nights. What each sensor shows until then is in its description
+(WhenQuiet in entity.py). Each inverter also gets a "Last upload" sensor (last_upload.py).
 """
 
 from typing import TYPE_CHECKING

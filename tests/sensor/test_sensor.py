@@ -152,8 +152,8 @@ async def test_updates_follow_each_upload(
 @pytest.mark.parametrize(
     ("entity", "still_current", "expired"),
     [
-        pytest.param(f"{BDM1200LV}_power", timedelta(minutes=14), timedelta(minutes=2), id="tphp-15-min"),
-        pytest.param(f"{BDM400}_power", timedelta(minutes=49), timedelta(minutes=2), id="iphp-50-min"),
+        pytest.param(f"{BDM1200LV}_temperature", timedelta(minutes=14), timedelta(minutes=2), id="tphp-15-min"),
+        pytest.param(f"{BDM400}_temperature", timedelta(minutes=49), timedelta(minutes=2), id="iphp-50-min"),
     ],
 )
 @pytest.mark.usefixtures("inverters")
@@ -164,7 +164,7 @@ async def test_goes_unavailable_after_missed_uploads(
     still_current: timedelta,
     expired: timedelta,
 ) -> None:
-    """At dusk the inverter stops uploading; its last values must not linger as if current."""
+    """At dusk the inverter stops uploading; its last readings must not linger as if current."""
     await _tick(hass, freezer, still_current)
     assert hass.states.get(entity).state != STATE_UNAVAILABLE
 
@@ -180,14 +180,14 @@ async def test_a_new_upload_makes_it_available_again(
     bdm1200lv_capture: list[bytes],
 ) -> None:
     await _tick(hass, freezer, timedelta(hours=10))
-    assert hass.states.get(f"{BDM1200LV}_power").state == STATE_UNAVAILABLE
+    assert hass.states.get(f"{BDM1200LV}_temperature").state == STATE_UNAVAILABLE
 
     await _post(hass, hass_client_no_auth, "/t.php", bdm1200lv_capture[1])
 
-    assert _value(hass, f"{BDM1200LV}_power") > 0
+    assert _value(hass, f"{BDM1200LV}_temperature") > 0
 
 
-async def test_known_inverters_are_restored_unavailable_after_a_restart(
+async def test_known_inverters_are_restored_after_a_restart(
     hass: HomeAssistant,
     hass_client_no_auth: ClientSessionGenerator,
     entity_registry: er.EntityRegistry,
@@ -199,14 +199,15 @@ async def test_known_inverters_are_restored_unavailable_after_a_restart(
     assert await hass.config_entries.async_reload(inverters.entry_id)
     await hass.async_block_till_done()
 
-    assert hass.states.get(f"{BDM1200LV}_power").state == STATE_UNAVAILABLE
-    assert hass.states.get(f"{BDM400}_power").state == STATE_UNAVAILABLE
+    assert hass.states.get(f"{BDM1200LV}_temperature").state == STATE_UNAVAILABLE
+    assert hass.states.get(f"{BDM400}_temperature").state == STATE_UNAVAILABLE
+    assert _value(hass, f"{BDM1200LV}_power") == 0
     assert set(entity_registry.entities) == entities_before
 
     await _post(hass, hass_client_no_auth, "/t.php", uploads["bdm1200lv"])
 
     assert _value(hass, f"{BDM1200LV}_power") == pytest.approx(99.30, abs=0.01)
-    assert hass.states.get(f"{BDM400}_power").state == STATE_UNAVAILABLE
+    assert hass.states.get(f"{BDM400}_temperature").state == STATE_UNAVAILABLE
 
 
 async def test_restored_iphp_inverter_takes_the_configured_model(
