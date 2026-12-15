@@ -340,6 +340,8 @@ def test_example_tphp_decodes_every_field() -> None:
     assert telemetry.dc_current_ch2_a == 0.0
     assert telemetry.dc_current_a == 0.0
     assert telemetry.reactive_power_var == 0.0
+    assert telemetry.bdnz_id == 0xFEEDFACE
+    assert telemetry.bdnz_hex == "feedface"
     assert telemetry.raw == EXAMPLE_TPHP
 
 
@@ -370,6 +372,8 @@ def test_example_bdm400_decodes_every_field() -> None:
     assert telemetry.reactive_power_var == pytest.approx(-2.0)
     assert telemetry.pv_input_power_w == (0.0, 0.0, 0.0)
     assert telemetry.pv_input_energy_wh == (0.0, 0.0, 0.0)
+    assert telemetry.bdnz_id is None
+    assert telemetry.bdnz_hex is None
     assert telemetry.raw == EXAMPLE_BDM400
 
 
@@ -427,6 +431,7 @@ class TestCaptureFrame:
 
         assert telemetry.serial_number == 0xDEADBEEF
         assert telemetry.serial_hex == "deadbeef"
+        assert telemetry.bdnz_id == 0xFEEDFACE
         assert telemetry.error_state is ErrorState.OK
 
     def test_input_powers_sum_to_total(self, frame: bytes) -> None:
@@ -532,6 +537,7 @@ def test_tphp_round_trip(fields: TphpFields) -> None:
     assert telemetry.pv_input_energy_wh == pytest.approx(
         tuple(raw * SPEC_WH_PER_COUNT[model] for raw in fields.input_energy_raw)
     )
+    assert telemetry.bdnz_id == int.from_bytes(fields.field15, "little")
     assert telemetry.dc_current_ch1_a == 0.0
     assert telemetry.dc_current_ch2_a == 0.0
     assert telemetry.reactive_power_var == 0.0

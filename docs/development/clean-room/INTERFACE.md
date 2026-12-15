@@ -67,6 +67,7 @@ A frozen, slotted, keyword-only dataclass for one decoded frame. Values are **no
 | `reactive_power_var` | `float`                      | `0.0`                                | `/i.php` only                                                       |
 | `pv_input_power_w`   | `tuple[float, float, float]` | `(0.0, 0.0, 0.0)`                    | `/t.php` only                                                       |
 | `pv_input_energy_wh` | `tuple[float, float, float]` | `(0.0, 0.0, 0.0)`                    | `/t.php` only                                                       |
+| `bdnz_id`            | `int \| None`                | `None`                               | `/t.php` only: offsets 15-18, the site's BDNZ-WIFI device ID        |
 | `raw`                | `bytes`                      | required, last, excluded from `repr` | The exact frame decoded: the first 45 or 69 bytes of the payload    |
 
 Properties:
@@ -76,6 +77,7 @@ Properties:
 - `operating_mode -> OperatingMode`: the low byte of the mode word through section 6, model-aware (a BDM-800's
   `0x05` is `GENERATING`). For a `/t.php` frame return whatever the BDM-400 column gives; callers ignore it.
 - `serial_hex -> str`: `format_serial(serial_number)`.
+- `bdnz_hex -> str | None`: `format_serial(bdnz_id)`, or `None` when `bdnz_id` is `None`.
 
 ## Functions
 

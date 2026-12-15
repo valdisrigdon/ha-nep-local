@@ -2,8 +2,9 @@
 Diagnostics support for nep_local.
 
 Users attach this file to public issues, and the most useful part of it for fixing a decoding problem is the raw
-upload. The serial number is the one personal value in an upload: it is masked to its first and last two digits,
-which keeps two inverters apart, and its four bytes are blanked out of the raw hex.
+upload. Two values in an upload identify the user's hardware: the inverter's serial number, and on /t.php the device
+ID of the site's BDNZ-WIFI export limiter. Each is masked to its first and last two digits, which keeps two devices
+apart, and its four bytes are blanked out of the raw hex.
 
 https://contributors.home-assistant.io/core/integrations/diagnostics/
 """
@@ -22,21 +23,26 @@ if TYPE_CHECKING:
     from .coordinator import InverterReading
     from .data import NepLocalConfigEntry
 
-TO_REDACT = {"serial_number", "serial_hex"}
+TO_REDACT = {"serial_number", "serial_hex", "bdnz_id"}
 # Bytes 19-22 of both formats hold the serial number, little-endian; as hex digits, 38 to 46.
 _SERIAL_HEX_DIGITS = slice(38, 46)
+# Bytes 15-18 of /t.php hold the BDNZ-WIFI device ID; as hex digits, 30 to 38. On /i.php they are a marker.
+_BDNZ_HEX_DIGITS = slice(30, 38)
 
 
-def masked_hex(raw: bytes) -> str:
+def masked_hex(raw: bytes, endpoint: Endpoint) -> str:
     """
-    Render an upload as hex with the serial number's four bytes blanked out.
+    Render an upload as hex with the serial number's four bytes blanked out, and on /t.php the BDNZ-WIFI ID's too.
 
     Returns:
-        The hex string, with `x` in place of the serial's eight digits.
+        The hex string, with `x` in place of each blanked-out digit.
 
     """
-    digits = raw.hex()
-    return digits[: _SERIAL_HEX_DIGITS.start] + "x" * 8 + digits[_SERIAL_HEX_DIGITS.stop :]
+    digits = list(raw.hex())
+    spans = [_SERIAL_HEX_DIGITS, _BDNZ_HEX_DIGITS] if endpoint is Endpoint.TPHP else [_SERIAL_HEX_DIGITS]
+    for span in spans:
+        digits[span] = "x" * (span.stop - span.start)
+    return "".join(digits)
 
 
 def _reading(reading: InverterReading) -> dict[str, Any]:
@@ -45,6 +51,9 @@ def _reading(reading: InverterReading) -> dict[str, Any]:
     decoded.pop("raw")
     return {
         "inverter": partial_redact(telemetry.serial_hex, unmasked_prefix=2, unmasked_suffix=2),
+        "bdnz": None
+        if telemetry.bdnz_hex is None
+        else partial_redact(telemetry.bdnz_hex, unmasked_prefix=2, unmasked_suffix=2),
         "received": reading.received.isoformat(),
         "current": reading.is_current(dt_util.utcnow()),
         "decoded": decoded,
@@ -54,7 +63,7 @@ def _reading(reading: InverterReading) -> dict[str, Any]:
             # The /t.php mode word is not decoded; its low byte means nothing known.
             "operating_mode": telemetry.operating_mode if telemetry.endpoint is Endpoint.IPHP else None,
         },
-        "raw_hex": masked_hex(telemetry.raw),
+        "raw_hex": masked_hex(telemetry.raw, telemetry.endpoint),
     }
 
 
@@ -67,7 +76,7 @@ async def async_get_config_entry_diagnostics(
 
     Returns:
         The entry's options, where uploads arrive, the upload and relay counters, and each inverter's latest
-        reading with the serial number masked.
+        reading with the serial number and BDNZ-WIFI device ID masked.
 
     """
     runtime = entry.runtime_data

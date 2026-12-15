@@ -18,6 +18,8 @@ Checksums: over every byte strictly between the start byte and the two checksum 
 the arithmetic sum modulo 256 and the last byte is the bitwise exclusive-or. The checksums are the integrity
 guarantee. Several header fields that look constant are not (the ``/i.php`` gateway field at offsets 5-12 differs
 between the BDM-400 and BDM-800, and the marker at offsets 15-18 changes after a reset), so they are never checked.
+On ``/t.php``, offsets 15-18 hold the device ID of the site's BDNZ-WIFI export limiter, decoded as
+:attr:`Telemetry.bdnz_id`.
 
 Shared fields (both layouts): serial number at 19 (4 bytes), status word at 23, AC power at 25, grid frequency at
 33 (raw / 256 Hz), DSP temperature at 35 (raw / 100 °C), today's energy counter at 37 and the mode word at 39.
@@ -100,6 +102,7 @@ _OFF_IPHP_DC_CH2: Final = 32
 _OFF_IPHP_REACTIVE: Final = 41
 
 # /t.php-only offsets (PROTOCOL.md section 4.2).
+_OFF_TPHP_BDNZ_ID: Final = 15
 _OFF_TPHP_INPUT_GROUPS: Final = (43, 49, 55)
 _OFF_TPHP_VOLTAGE: Final = 53
 
@@ -370,6 +373,16 @@ class Telemetry:
     In every capture the three raw counters add up to the total counter to within two counts.
     """
 
+    bdnz_id: int | None = None
+    """
+    ``/t.php`` only: device ID of the site's BDNZ-WIFI export limiter (offsets 15-18, unsigned 32-bit).
+
+    In all 41 frames of the maintainer's capture these bytes held the ID of the BDNZ-WIFI gateway installed at the same
+    site, stored little-endian exactly as the gateway stores its own ID (PROTOCOL.md sections 4.2 and 8.2). What they
+    hold when an inverter has no gateway, or after it is paired with another, has not been observed, so the value is
+    reported as read. ``None`` on ``/i.php``, whose bytes 15-18 are a marker. Displayed with :attr:`bdnz_hex`.
+    """
+
     raw: bytes = field(repr=False)
     """The exact frame that was decoded: the first 45 or 69 bytes of the payload."""
 
@@ -398,6 +411,16 @@ class Telemetry:
     def serial_hex(self) -> str:
         """The serial number as 8 lowercase hex digits."""
         return format_serial(self.serial_number)
+
+    @property
+    def bdnz_hex(self) -> str | None:
+        """
+        The BDNZ-WIFI device ID as 8 lowercase hex digits, or ``None`` when the frame carries none.
+
+        The gateway itself prints its ID in uppercase (in its MQTT topics and its host name ``MI-<ID>``); lowercase
+        here matches :attr:`serial_hex`.
+        """
+        return None if self.bdnz_id is None else format_serial(self.bdnz_id)
 
 
 def format_serial(serial_number: int) -> str:
@@ -561,8 +584,8 @@ def parse_tphp(payload: bytes) -> Telemetry:
         payload: The request body. Only its first 69 bytes are decoded; anything after them is ignored.
 
     Returns:
-        The decoded telemetry, with per-input power and energy, and :attr:`Telemetry.raw` holding the 69 decoded
-        bytes.
+        The decoded telemetry, with per-input power and energy, the BDNZ-WIFI device ID, and
+        :attr:`Telemetry.raw` holding the 69 decoded bytes.
 
     Raises:
         ProtocolError: If the payload is shorter than 69 bytes, does not start with ``0x79``, fails a checksum, or
@@ -588,6 +611,7 @@ def parse_tphp(payload: bytes) -> Telemetry:
             model.scale_energy_wh(_u16(frame, second + 2)),
             model.scale_energy_wh(_u16(frame, third + 2)),
         ),
+        bdnz_id=int.from_bytes(frame[_OFF_TPHP_BDNZ_ID : _OFF_TPHP_BDNZ_ID + 4], "little"),
         raw=frame,
     )
 

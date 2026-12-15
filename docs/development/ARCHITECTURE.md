@@ -84,6 +84,11 @@ Inverters are not configured: a device appears with an inverter's first upload. 
 recreates the sensors of every device the entry already has, so history continues across restarts. Unique IDs are
 `<serial>_<key>`.
 
+A BDM-1200-LV names its site's BDNZ-WIFI export limiter in every upload (`Telemetry.bdnz_id`). Once a device with the
+identifier `bdnz_<id>` (`entity.bdnz_identifier`) exists in the same entry, the inverter's device is shown as
+connected via it; the sensor platform checks on every coordinator update, so the order in which the two devices
+appear does not matter, and the device registry keeps the link from then on.
+
 ## AI Agent Context
 
 Agent-facing content is layered so each piece is loaded only when it is relevant:
