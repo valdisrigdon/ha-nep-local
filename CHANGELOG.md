@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.4](https://github.com/valdisrigdon/ha-nep-local/compare/v0.1.3...v0.1.4) (2026-12-15)
+
+
+### 🎉 What's new
+
+* **api:** decode the BDNZ-WIFI export limiter's broadcast ([732e6b7](https://github.com/valdisrigdon/ha-nep-local/commit/732e6b702a3e6918513be38395ca8889674db5de))
+* decode the BDNZ-WIFI export limiter ID in BDM-1200-LV uploads ([5ad3b35](https://github.com/valdisrigdon/ha-nep-local/commit/5ad3b35e7cdebcc74a99ec78b3d3f96ad0be286d))
+* listen for the BDNZ-WIFI export limiter's broadcast ([6b5d0c1](https://github.com/valdisrigdon/ha-nep-local/commit/6b5d0c1026cc1c330a5e65903f0f6f14eac7587c))
+
 ## [0.1.3](https://github.com/valdisrigdon/ha-nep-local/compare/v0.1.2...v0.1.3) (2026-12-14)
 
 
