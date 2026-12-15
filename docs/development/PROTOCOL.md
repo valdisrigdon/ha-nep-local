@@ -1,12 +1,14 @@
-# NEP microinverter upload protocol
+# NEP microinverter and gateway protocol
 
-A description of the binary telemetry that NEP microinverters send to the NEP cloud, written so that a decoder can be
-built from it alone. It states observed facts about the device's behaviour — byte positions, number formats, scale
+A description of the binary telemetry that NEP microinverters send to the NEP cloud (sections 1–7), and of the
+traffic of NEP's BDNZ-WIFI monitoring and export-limiting gateway (section 8), written so that a decoder can be built
+from it alone. It states observed facts about the devices' behaviour — byte positions, number formats, scale
 factors, value meanings — and how confident each one is. It contains no program code.
 
-Sources of the facts: packet captures of real inverters, comparison of decoded values against an independent
-energy meter, and against the NEP cloud's own displayed values. These measurements were published by the
-nep-local-gw project, whose contributors did the reverse engineering.
+Sources of the facts in sections 1–7: packet captures of real inverters, comparison of decoded values against an
+independent energy meter, and against the NEP cloud's own displayed values. These measurements were published by the
+nep-local-gw project, whose contributors did the reverse engineering. Section 8 and the notes that point to it come
+from the maintainer's own captures and measurements, listed in section 8.
 
 ## 1. Transport
 
@@ -31,6 +33,10 @@ All multi-byte numbers are **little-endian** (least significant byte first). Off
 | 1              | 2    | A length-like word. `/i.php`: always 38 (`26 00`). `/t.php`: 62 (`3e 00`) seen. |
 | 3              | 2    | Command bytes, always `40 14` (these two bytes in this order)                   |
 | last two bytes | 2    | Checksums (below)                                                               |
+
+In every frame described in this document, from the inverters and from the BDNZ gateway, the length-like word at offset 1 equals the
+frame's total length minus 7. The BDNZ gateway uses the same framing and checksums with other command bytes
+(section 8.3).
 
 **Checksums.** Take every byte strictly between the start byte and the two checksum bytes: offset 1 up to and
 including offset `length − 3`. The second-to-last byte of the frame is the arithmetic sum of those bytes, modulo 256.
@@ -98,7 +104,7 @@ counter for today; the last two bytes of a group have different meanings (below)
 | 0–4    |      |          | Framing (section 2); offset 1–2 seen as 62                         |
 | 5      | 8    |          | `ff` × 8 seen; no telemetry                                        |
 | 13     | 2    |          | 52 (`34 00`) seen                                                  |
-| 15     | 4    |          | Varies; no known telemetry                                         |
+| 15     | 4    | unsigned | ID of the site's BDNZ gateway (see below the table)                |
 | 19–26  |      |          | Shared fields (serial, status, AC power — the total of all inputs) |
 | 27     | 2    |          | Unknown (seen equal to offsets 41–42)                              |
 | 29     | 4    |          | Unknown                                                            |
@@ -122,6 +128,10 @@ A frame is a valid `/t.php` frame when it is 69 bytes, starts with `0x79`, both 
 Relations that hold in every capture: the three input powers add up to the total AC power (to within 0.1 W after
 scaling); the three input energies add up to the total energy to within two counts; every counter only increases
 within a day. The BDM-1200-LV `/t.php` layout has no DC current or reactive power fields.
+
+Offsets 15–18 were earlier recorded as varying with no known meaning. In all 41 frames of the maintainer's capture
+they hold the device ID of the BDNZ gateway installed at the same site (section 8.2), in the same little-endian form
+the gateway uses. Whether they change when an inverter has no gateway, or is moved to another, has not been observed.
 
 ### 4.3 Values whose meaning is uncertain
 
@@ -180,7 +190,7 @@ On the BDM-1200-LV the mode word is not decoded (it was `05 ec` in every capture
 
 ### 7.1 A real BDM-1200-LV `/t.php` frame
 
-The first upload of the 40-upload capture (serial replaced by `0xdeadbeef`, the bytes at offsets 15–18 by
+The first upload of the 40-upload capture (serial replaced by `0xdeadbeef`, the gateway ID at offsets 15–18 by
 `0xfeedface`, checksums recomputed):
 
 ```text
@@ -192,6 +202,7 @@ The first upload of the 40-upload capture (serial replaced by `0xdeadbeef`, the 
 
 | Field          | Bytes         | Raw    | Value                          |
 | -------------- | ------------- | ------ | ------------------------------ |
+| Gateway ID     | `ce fa ed fe` |        | `feedface` (section 8.2)       |
 | Serial         | `ef be ad de` |        | `deadbeef` (3735928559)        |
 | Status         | `00 00`       | 0      | normal                         |
 | AC power       | `ee 09`       | 2542   | 2542 ÷ 25.6 = 99.296875 W      |
@@ -235,3 +246,216 @@ Gateway field `00 00 0f 0f 0f 0f 00 00`; serial `cafef00d`; power raw 30000 → 
 230.0 V; channel 1 = 38 → 3.8 A, channel 2 = 42 → 4.2 A, total 8.0 A; frequency 12800 → 50.0 Hz; temperature
 5000 → 50.0 °C; energy 4000 → 923.2 Wh; mode low byte 0x05 → generating on a BDM-800; reactive `18 fc` = −1000 →
 −10.0 var.
+
+## 8. BDNZ-WIFI gateway
+
+NEP's BDNZ-WIFI-2 is a Wi-Fi gateway sold with NEP microinverters for monitoring and export limiting. It measures the
+household's supply with its own current clamps and has two outputs:
+
+- an MQTT connection to the NEP cloud, carrying a meter report every 5 minutes (8.4, 8.5), and
+- a UDP broadcast on the local network about every 1.8 seconds, carrying one control value for the inverters (8.6).
+
+**Sources.** One gateway at one site: a North American 120/240 V split-phase service with one BDM-1200-LV.
+Captures taken by the maintainer on 14 and 15 December 2026:
+
+- 2 h 24 min at the router (14 December, 14:07–16:31), with the inverter at 0–35 W and sunset during the capture;
+- 10 minutes at the router across a gateway power-cycle and a load test (oven and kettle on, then off);
+- 26 minutes at the gateway's Wi-Fi access point, with an oven on for 6 minutes and a hair dryer for 2 minutes.
+
+Decoded values were compared with a Sense whole-home energy monitor (5-minute mean, minimum and maximum of household
+power and of each leg's voltage) and with the inverter's own uploads. The inverter's UDP ports were probed once.
+In total: 6,813 broadcasts and 8 meter reports.
+
+### 8.1 Capture notes
+
+These are observations about capturing, not about the protocol:
+
+- At the site's router (a UniFi Cloud Gateway Max), a capture stops showing the MQTT connection within a few
+  minutes, while the broadcasts keep appearing. The connection stays up the whole time: the same TCP connection
+  was seen again 21 hours later, and a capture at the access point showed it carrying keep-alives without a gap. The
+  cause is not confirmed; the router probably moves established connections to a path that bypasses packet capture.
+  Capturing at the gateway's Wi-Fi access point shows every packet.
+- At the access point, each broadcast was captured twice. The copies are identical.
+
+### 8.2 Identity
+
+- **Device ID.** A 32-bit number. Printed as 8 uppercase hex digits in the MQTT topics and in the gateway's DHCP host
+  name (`MI-` followed by the ID). Inside frames it is stored little-endian, like the inverter serial. Examples in this
+  section use `0xFEEDFACE` (bytes `ce fa ed fe`) in place of the real ID.
+- **MQTT client ID.** The gateway's Wi-Fi MAC address as 12 uppercase hex digits without separators.
+- **Product string.** The topics contain `BDNZ-WIFI-3` although the unit is sold as BDNZ-WIFI-2. Not checked on
+  other units.
+- **Link to the inverter.** The BDM-1200-LV's own upload carries this ID at offsets 15–18 (section 4.2).
+
+### 8.3 Framing and commands
+
+Every gateway frame uses the framing and both checksums of section 2: start byte `0x79`, a little-endian length word
+at offset 1 equal to the total length minus 7, two command bytes at offsets 3–4, and the sum and exclusive-or
+checksums in the last two bytes. Both checksums matched in every one of the 6,831 gateway and cloud frames captured.
+
+| Command bytes | Sender  | Length | Content                                        |
+| ------------- | ------- | ------ | ---------------------------------------------- |
+| `00 22`       | gateway | 50     | Meter report (8.5)                             |
+| `00 22`       | cloud   | 15     | Acknowledgement of a meter report              |
+| `00 55`       | gateway | 27     | Device information, sent once after connecting |
+| `00 55`       | cloud   | 16     | Acknowledgement of the device information      |
+| `40 15`       | gateway | 30     | Broadcast to the local network (8.6)           |
+
+In the MQTT frames, offsets 5–8 and 9–12 hold two device addresses: from the gateway, `ff ff ff ff` then the device
+ID; from the cloud, the device ID then `ff ff ff ff`. Reading them as destination and source fits every frame but is
+an interpretation.
+
+The cloud's acknowledgement of a meter report carries nothing after the addresses; its acknowledgement of the device
+information carries one byte, `01`, of unknown meaning. The device-information frame carries
+12 bytes after the addresses, `01 d0 07 55 64 00 01 08 02 02 01 01` in the only one captured; several of them
+repeat constants of the meter report (8.5), which suggests configuration values.
+
+### 8.4 Transport: MQTT to the cloud
+
+- The gateway resolves `broker.nepviewer.net` (the only name it looks up) and connects to TCP port 1883 with plain,
+  unencrypted MQTT. During the captures the name resolved to `3.71.71.135`.
+- CONNECT: protocol MQTT 3.1.1 (level 4), clean session, keep-alive 60 seconds, the user name and password flags both
+  set, and both values empty strings.
+- It subscribes at QoS 1 to `MQTT/DOWNLOAD/BDNZ-WIFI-3/<ID>` and publishes at QoS 1 to
+  `MQTT/UPLOAD/BDNZ-WIFI-3/<ID>`.
+- Every publish payload is exactly one frame (8.3), with no other encoding.
+- It keeps one connection open for days and sends PINGREQ every 60 seconds. It looked up the broker's name only 5
+  times in 9 days, which fits looking it up only when it reconnects.
+- After connecting it publishes the device information, then the first meter report about 20 seconds later, then a
+  meter report about every 5 minutes. Four consecutive intervals measured 299.4–299.6 seconds, so the report time
+  drifts slowly earlier.
+- The cloud answers each publish with a PUBACK and, within about one second, an acknowledgement frame on the download
+  topic, which the gateway in turn acknowledges with a PUBACK.
+
+### 8.5 Meter report — 50 bytes, command `00 22`
+
+All multi-byte numbers are little-endian. Each report is a single reading taken when it is sent, not an average over
+the 5 minutes: a hair dryer that ran from 12:11 to 12:13 does not appear in the report at 12:13:52.
+
+| Offset | Size | Type     | Meaning                                                 | Confidence |
+| ------ | ---- | -------- | ------------------------------------------------------- | ---------- |
+| 0–4    |      |          | Framing; length word 43, command `00 22`                |            |
+| 5      | 4    |          | `ff ff ff ff`                                           |            |
+| 9      | 4    | unsigned | Device ID                                               | certain    |
+| 13     | 1    |          | Always `01`                                             |            |
+| 14     | 2    | unsigned | Always 2000 (`d0 07`); unknown                          |            |
+| 16     | 2    | see note | Leg 1 (L1) active power, watts                          | confirmed  |
+| 18     | 1    | unsigned | L1 voltage, whole volts                                 | good       |
+| 19     | 1    |          | Always `00`                                             |            |
+| 20     | 1    |          | Always `55` (85); unknown                               |            |
+| 21     | 2    | see note | Leg 2 (L2) active power, watts                          | confirmed  |
+| 23     | 1    | unsigned | L2 voltage, whole volts                                 | good       |
+| 24     | 2    | see note | Total active power, watts; equals L1 + L2 to within 1 W | confirmed  |
+| 26     | 2    | unsigned | Slowly rising counter (below); unknown                  |            |
+| 28     | 2    |          | Always zero                                             |            |
+| 30     | 2    | unsigned | Probably L1 current: raw ÷ 100 = amperes                | probable   |
+| 32     | 2    | unsigned | Probably L2 current: raw ÷ 100 = amperes                | probable   |
+| 34     | 1    |          | Always 100 (`64`); unknown                              |            |
+| 35     | 6    |          | Always zero                                             |            |
+| 41     | 2    | unsigned | Grid frequency: raw ÷ 100 = Hz                          | good       |
+| 43     | 5    |          | Always `64 02 02 01 01`                                 |            |
+| 48     | 2    |          | Checksums                                               |            |
+
+**Power.** Total power agreed with the reference meter at steady load, reading at or slightly below it (1,812 W
+against a 5-minute mean of 1,830 W and a range of 1,791–1,876 W; 1,458 W against a range of 1,470–1,713 W), and rose to 3,860 W and 3,560 W while an oven was on (the
+reference peaked at 4,284 W and 4,535 W in those 5-minute slots). The oven, a 240 V load, added about 1,090 W to L1
+and 955 W to L2, as a load across both legs should. Only positive values have been seen: whether these fields go
+negative, and how, while the site exports power has not been captured. The type of offsets 16, 21 and 24 is
+therefore open between unsigned and signed 16-bit.
+
+**Voltage and frequency.** The voltage bytes read 117–121 V, each within about 1 V of the reference meter's range
+for that leg in the same 5 minutes; whether the gateway rounds or truncates to whole volts is unknown. The frequency
+read 59.97–60.02 Hz; the inverter reported 60.02–60.18 Hz over the same periods.
+
+**Current (offsets 30 and 32).** In every report, voltage × (raw ÷ 100) is greater than or equal to the same leg's
+active power, as current must be, giving power factors from 0.59 at light load to 0.95 with the oven on. The two
+fields are below the active power in raw units under heavy load, which rules out apparent power in volt-amperes.
+Not checked against a clamp meter.
+
+**Counter (offset 26).** 3,163 on 14 December at 14:11, 3,192 on 15 December at 11:23, 3,194 at 12:03. It rose by
+about 1.4 per hour, far too slowly to be household energy in any plausible unit. Unknown.
+
+### 8.6 Local broadcast — 30 bytes, command `40 15`
+
+- Sent from UDP port 8900 to the local network's broadcast address on port 8900, about every 1.79 seconds, also after
+  sunset, and independently of the MQTT connection.
+- The BDM-1200-LV has a socket open on UDP port 8900: probed once, it answered neighbouring closed ports with ICMP
+  port-unreachable but gave no answer on 8900. It sent nothing to the gateway in the 26-minute access-point capture.
+
+| Offset | Size | Type     | Meaning                                                        |
+| ------ | ---- | -------- | -------------------------------------------------------------- |
+| 0–4    |      |          | Framing; length word 23, command `40 15`                       |
+| 5      | 3    |          | Always `00 00 00`                                              |
+| 8      | 4    |          | Always `aa aa aa aa`                                           |
+| 12     | 2    |          | Always `00 00`                                                 |
+| 14     | 2    |          | Always `16 00`                                                 |
+| 16     | 4    |          | Always `aa aa aa aa`                                           |
+| 20     | 4    | unsigned | Device ID                                                      |
+| 24     | 2    | unsigned | Control value (below)                                          |
+| 26     | 2    | unsigned | Always the control value plus 22,845 (`0x593d`), modulo 65,536 |
+| 28     | 2    |          | Checksums                                                      |
+
+The relation at offset 26 held in all 6,813 broadcasts; offset 26 carries no information of its own.
+
+**The control value.** Every value seen lies between 1,344 and 1,600 and is a multiple of 4, with 1,600 as a hard
+ceiling. It follows household load within seconds, but compressed: about 170 counts for 1,000 W of load, so it is not
+watts. Compared with the reference meter in 5-minute slots:
+
+| Household load | Control value (5-minute mean)                     |
+| -------------- | ------------------------------------------------- |
+| 1,124 W        | 1,429                                             |
+| 1,489 W        | 1,500                                             |
+| 1,670 W        | 1,531                                             |
+| 1,881 W        | 1,575                                             |
+| 2,169–2,222 W  | 1,595–1,597 (at the ceiling 90% of the time)      |
+| up to 5,642 W  | 1,596–1,600 for as long as an oven and kettle ran |
+
+It is probably the output limit the gateway sends the inverters, rising with household demand up to a maximum.
+**This is an interpretation, not confirmed:** in every capture the inverter produced far less than any plausible
+limit (0–35 W), so no throttling could be seen. Confirming it needs a capture while solar production exceeds
+household load. The unit and the meaning of the ceiling are unknown.
+
+### 8.7 Worked examples
+
+Real frames with the device ID replaced by `0xFEEDFACE` and both checksums recomputed.
+
+Meter report, 15 December 2026 at 12:03:53, oven on:
+
+```text
+792b000022ffffffffcefaedfe01d007fa087600551a0676140f7a0c00001e08c305640000000000006e1764020201012187
+```
+
+| Field       | Bytes         | Raw  | Value                          |
+| ----------- | ------------- | ---- | ------------------------------ |
+| Command     | `00 22`       |      | meter report                   |
+| Device ID   | `ce fa ed fe` |      | `FEEDFACE`                     |
+| L1 power    | `fa 08`       | 2298 | 2,298 W                        |
+| L1 voltage  | `76`          | 118  | 118 V                          |
+| L2 power    | `1a 06`       | 1562 | 1,562 W                        |
+| L2 voltage  | `76`          | 118  | 118 V                          |
+| Total power | `14 0f`       | 3860 | 3,860 W                        |
+| Counter     | `7a 0c`       | 3194 | unknown                        |
+| L1 current  | `1e 08`       | 2078 | 20.78 A (probable)             |
+| L2 current  | `c3 05`       | 1475 | 14.75 A (probable)             |
+| Frequency   | `6e 17`       | 5998 | 59.98 Hz                       |
+| Checksums   | `21 87`       |      | sum mod 256 = 0x21, XOR = 0x87 |
+
+The cloud's acknowledgement of a meter report:
+
+```text
+7908000022cefaedfeffffffffd90d
+```
+
+Device information after connecting, and its acknowledgement:
+
+```text
+7914000055ffffffffcefaedfe01d007556400010802020101b888
+7909000055cefaedfeffffffff010e7a
+```
+
+Two consecutive broadcasts at 12:05, oven on: control value `3c 06` = 1,596, then `40 06` = 1,600.
+
+```text
+7917004015000000aaaaaaaa00001600aaaaaaaacefaedfe3c06795f9f6f
+7917004015000000aaaaaaaa00001600aaaaaaaacefaedfe40067d5fa717
+```
