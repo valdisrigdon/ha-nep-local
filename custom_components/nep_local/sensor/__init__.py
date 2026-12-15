@@ -4,13 +4,15 @@ Sensor platform for nep_local.
 Inverters are not configured; each one appears with its first upload. An inverter seen before keeps its device in
 the registry, and its sensors are created again at startup from that device, before it next reports, so that its
 history and dashboards carry on across restarts and nights. What each sensor shows until then is in its description
-(WhenQuiet in entity.py). Each inverter also gets a "Last upload" sensor (last_upload.py).
+(WhenQuiet in entity.py). Each inverter also gets a "Last upload" sensor (last_upload.py). An inverter that names a
+BDNZ-WIFI export limiter is linked to the limiter's device once that device exists (entity/base.py).
 """
 
 from typing import TYPE_CHECKING
 
 from custom_components.nep_local.api import Endpoint, InverterModel
 from custom_components.nep_local.const import DOMAIN
+from custom_components.nep_local.entity import async_link_inverter_to_bdnz
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 
@@ -58,6 +60,10 @@ async def async_setup_entry(
         for serial_hex, reading in (coordinator.data or {}).items():
             if serial_hex not in known:
                 add_inverter(serial_hex, reading.telemetry.model)
+            # A new inverter's device is registered as its sensors are added, after this call: the link follows on
+            # the next update, at most a minute later.
+            if (bdnz_hex := reading.telemetry.bdnz_hex) is not None:
+                async_link_inverter_to_bdnz(hass, entry.entry_id, serial_hex, bdnz_hex)
 
     add_new_inverters()
     entry.async_on_unload(coordinator.async_add_listener(add_new_inverters))

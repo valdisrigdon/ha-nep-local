@@ -8,9 +8,15 @@ Architecture:
     reading from coordinator.data.
     Unique IDs follow the pattern: {serial}_{description.key}
 
-See entity/base.py for the NepLocalEntity base class.
+See entity/base.py for the NepLocalEntity base class, and for the BDNZ-WIFI export limiter's device identifier.
 """
 
-from .base import NepLocalEntity, device_info
+from .base import BDNZ_IDENTIFIER_PREFIX, NepLocalEntity, async_link_inverter_to_bdnz, bdnz_identifier, device_info
 
-__all__ = ["NepLocalEntity", "device_info"]
+__all__ = [
+    "BDNZ_IDENTIFIER_PREFIX",
+    "NepLocalEntity",
+    "async_link_inverter_to_bdnz",
+    "bdnz_identifier",
+    "device_info",
+]

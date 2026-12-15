@@ -41,6 +41,18 @@ async def test_serial_numbers_never_appear(
     assert "12***78" in text
 
 
+async def test_bdnz_id_never_appears(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator, inverters: MockConfigEntry
+) -> None:
+    """The BDM-1200-LV upload names the site's BDNZ-WIFI limiter, 0xFEEDFACE in the test capture."""
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, inverters)
+    text = json.dumps(diagnostics)
+
+    for secret in ("feedface", "FEEDFACE", "cefaedfe", str(0xFEEDFACE)):
+        assert secret not in text
+    assert sorted(str(inverter["bdnz"]) for inverter in diagnostics["inverters"]) == ["None", "fe***ce"]
+
+
 @pytest.mark.parametrize("config_entry", [{CONF_FORWARD_UPSTREAM: True}], indirect=True)
 async def test_diagnostics_report_relay_failures(
     hass: HomeAssistant,

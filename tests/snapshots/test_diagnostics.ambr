@@ -14,10 +14,12 @@
     }),
     'inverters': list([
       dict({
+        'bdnz': None,
         'current': True,
         'decoded': dict({
           'ac_frequency_hz': 60.0,
           'ac_power_w': 200.0,
+          'bdnz_id': None,
           'daily_energy_wh': 300.0,
           'dc_current_ch1_a': 0.0,
           'dc_current_ch2_a': 3.0,
@@ -49,10 +51,12 @@
         'raw_hex': '7926004014ffffffffffffffff1c00c3c3c3c3xxxxxxxx0000204e00180000001e003c7210dc05060038ff2e48',
       }),
       dict({
+        'bdnz': 'fe***ce',
         'current': True,
         'decoded': dict({
           'ac_frequency_hz': 60.1015625,
           'ac_power_w': 99.296875,
+          'bdnz_id': '**REDACTED**',
           'daily_energy_wh': 64.6,
           'dc_current_ch1_a': 0.0,
           'dc_current_ch2_a': 0.0,
@@ -81,7 +85,7 @@
           'operating_mode': None,
         }),
         'inverter': 'de***ef',
-        'raw_hex': '793e004014ffffffffffffffff3400cefaedfexxxxxxxx0000ee09891b200800011a3cff0a130005ec891b3c0306009a1b61030600581b500306000000000000009c89c963',
+        'raw_hex': '793e004014ffffffffffffffff3400xxxxxxxxxxxxxxxx0000ee09891b200800011a3cff0a130005ec891b3c0306009a1b61030600581b500306000000000000009c89c963',
       }),
     ]),
     'receiving': dict({
