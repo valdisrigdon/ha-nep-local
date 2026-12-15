@@ -16,6 +16,7 @@ custom_components/nep_local/
 ├── manifest.json            # local_push, depends on http, single config entry
 ├── api/                     # The protocol; no Home Assistant import
 │   ├── protocol.py          # Decoder for /i.php and /t.php, the time-sync reply
+│   ├── bdnz.py              # Decoder for the BDNZ-WIFI export limiter's UDP broadcast
 │   ├── listener.py          # aiohttp server for when Home Assistant does not serve port 80
 │   └── upstream.py          # Raw-TCP relay to the NEP cloud, with the loop guard
 ├── coordinator/
