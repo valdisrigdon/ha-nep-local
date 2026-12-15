@@ -40,7 +40,7 @@ a DNS override points that name at Home Assistant. Traps worth knowing before ch
 - **The relay must stay byte-exact.** The cloud resets a request with any header beyond `Host`, `Connection` and
   `Content-Length`, which is why `api/upstream.py` writes raw TCP instead of using aiohttp.
 - **The decoder is a clean-room implementation.** Never copy from nep-local-gw's code or notes (GPL-3.0); a new
-  protocol fact goes into `docs/development/clean-room/PROTOCOL.md` first, with its source, and into the code from
+  protocol fact goes into `docs/development/PROTOCOL.md` first, with its source, and into the code from
   there.
 - **Scales and field meanings are calibrated, not guessed.** Change one only with a capture or a reference
   measurement behind it, and record where it came from in PROTOCOL.md and the field's docstring.
