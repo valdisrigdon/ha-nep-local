@@ -180,11 +180,12 @@ On the BDM-1200-LV the mode word is not decoded (it was `05 ec` in every capture
 
 ### 7.1 A real BDM-1200-LV `/t.php` frame
 
-The first upload of the 40-upload capture (serial replaced by `0xdeadbeef`, checksums recomputed):
+The first upload of the 40-upload capture (serial replaced by `0xdeadbeef`, the bytes at offsets 15–18 by
+`0xfeedface`, checksums recomputed):
 
 ```text
-793e004014ffffffffffffffff34002813c1f0efbeadde0000ee09891b200800011a3cff0a130005ec891b3c0306009a
-1b61030600581b500306000000000000009c89024e
+793e004014ffffffffffffffff3400cefaedfeefbeadde0000ee09891b200800011a3cff0a130005ec891b3c0306009a
+1b61030600581b500306000000000000009c89c963
 ```
 
 (one line; wrapped here). Decoded:
@@ -205,7 +206,7 @@ The first upload of the 40-upload capture (serial replaced by `0xdeadbeef`, chec
 | Voltage word   | `58 1b`       | 7000   | 7000 ÷ 51.2 = 136.71875 V      |
 | Input 3 power  | `50 03`       | 848    | 33.125 W                       |
 | Input 3 energy | `06 00`       | 6      | 20.4 Wh                        |
-| Checksums      | `02 4e`       |        | sum mod 256 = 0x02, XOR = 0x4e |
+| Checksums      | `c9 63`       |        | sum mod 256 = 0xc9, XOR = 0x63 |
 
 The last upload of the capture reports 499.296875 W, inputs 164.296875 / 168.2421875 / 166.6796875 W, energy
 205 counts = 697.0 Wh, inputs 67 / 69 / 68 counts.

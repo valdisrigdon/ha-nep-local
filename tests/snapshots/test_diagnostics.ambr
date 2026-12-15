@@ -81,7 +81,7 @@
           'operating_mode': None,
         }),
         'inverter': 'de***ef',
-        'raw_hex': '793e004014ffffffffffffffff34002813c1f0xxxxxxxx0000ee09891b200800011a3cff0a130005ec891b3c0306009a1b61030600581b500306000000000000009c89024e',
+        'raw_hex': '793e004014ffffffffffffffff3400cefaedfexxxxxxxx0000ee09891b200800011a3cff0a130005ec891b3c0306009a1b61030600581b500306000000000000009c89c963',
       }),
     ]),
     'receiving': dict({
