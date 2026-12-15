@@ -51,7 +51,8 @@ def uploads() -> dict[str, bytes]:
     - bdm800: a BDM-800 frame constructed for the protocol specification (section 7.3), serial 0xCAFEF00D
     - bdm1200lv: the first upload of the BDM-1200-LV capture
 
-    The capture has its serial anonymized to 0xDEADBEEF and both checksums recomputed.
+    The capture has its serial anonymized to 0xDEADBEEF, its BDNZ-WIFI ID to 0xFEEDFACE, and both checksums
+    recomputed.
     """
     return {name: bytes.fromhex(payload) for name, payload in load_json_object_fixture("uploads.json").items()} | {
         "bdm1200lv": _bdm1200lv_capture()[0]

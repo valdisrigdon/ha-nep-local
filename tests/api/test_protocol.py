@@ -52,8 +52,8 @@ ALL_MODELS = list(InverterModel)
 CAPTURE_PATH = Path(__file__).parent.parent / "fixtures" / "bdm1200lv_capture.txt"
 
 EXAMPLE_TPHP = bytes.fromhex(
-    "793e004014ffffffffffffffff34002813c1f0efbeadde0000ee09891b200800011a3cff0a130005ec891b3c0306009a"
-    "1b61030600581b500306000000000000009c89024e"
+    "793e004014ffffffffffffffff3400cefaedfeefbeadde0000ee09891b200800011a3cff0a130005ec891b3c0306009a"
+    "1b61030600581b500306000000000000009c89c963"
 )
 EXAMPLE_BDM400 = bytes.fromhex(
     "7926004014ffffffffffffffff1c00c3c3c3c3785634120000204e00180000001e003c7210dc05060038ff2e48"
@@ -304,7 +304,7 @@ def test_builder_reproduces_bdm1200lv_example() -> None:
         input_power_raw=(828, 865, 848),
         input_energy_raw=(6, 6, 6),
         voltage_raw=7000,
-        field15=bytes.fromhex("2813c1f0"),
+        field15=bytes.fromhex("cefaedfe"),
         unknown27=bytes.fromhex("891b"),
         unknown29=bytes.fromhex("20080001"),
         unknown41=bytes.fromhex("891b"),
@@ -344,7 +344,7 @@ def test_example_tphp_decodes_every_field() -> None:
 
 
 def test_example_tphp_checksum_bytes() -> None:
-    assert EXAMPLE_TPHP[-2:] == bytes([0x02, 0x4E])
+    assert EXAMPLE_TPHP[-2:] == bytes([0xC9, 0x63])
     assert checksums_valid(EXAMPLE_TPHP)
 
 

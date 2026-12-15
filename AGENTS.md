@@ -45,8 +45,8 @@ a DNS override points that name at Home Assistant. Traps worth knowing before ch
 - **Scales and field meanings are calibrated, not guessed.** Change one only with a capture or a reference
   measurement behind it, and record where it came from in PROTOCOL.md and the field's docstring.
 - **The BDM-1200-LV capture in `tests/fixtures/` is real**; the BDM-400 and BDM-800 frames in `uploads.json` are
-  constructed from the specification. Anonymize a new capture's serial (bytes 19-22) to `0xDEADBEEF` and
-  recompute both trailing checksums before committing it.
+  constructed from the specification. Anonymize a new capture's serial (bytes 19-22) to `0xDEADBEEF`, on `/t.php`
+  its BDNZ-WIFI ID (bytes 15-18) to `0xFEEDFACE`, and recompute both trailing checksums before committing it.
 
 ## Where the rules live
 
