@@ -10,7 +10,7 @@ factors and the meaning of a status value are facts about how the inverter behav
 
 ## The process
 
-1. **Specification.** An author who had read nep-local-gw wrote [PROTOCOL.md](PROTOCOL.md): the protocol's facts,
+1. **Specification.** An author who had read nep-local-gw wrote [PROTOCOL.md](../PROTOCOL.md): the protocol's facts,
    in new words and a new arrangement, with no code and no prose taken from nep-local-gw. Its worked examples are
    either the maintainer's own captures or frames constructed for the document. The same author wrote
    [INTERFACE.md](INTERFACE.md), the Python interface the rest of this integration calls.

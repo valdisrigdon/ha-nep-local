@@ -59,7 +59,7 @@ power reads 0, the energy counters keep the day's total until local midnight, th
 
 A pure decoder: bytes in, a frozen `Telemetry` dataclass out, or `ProtocolError`. It validates the start byte, the
 fixed header and both checksums, and applies the per-model scales. Field docstrings record what is calibrated and
-what is uncertain. It was written in a clean room from [the protocol specification](clean-room/PROTOCOL.md);
+what is uncertain. It was written in a clean room from [the protocol specification](PROTOCOL.md);
 changes to the protocol's facts go into that document first. Nothing in `api/` imports Home Assistant, so the
 decoder is tested with plain bytes.
 
