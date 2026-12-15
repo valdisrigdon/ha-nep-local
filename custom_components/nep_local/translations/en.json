@@ -8,20 +8,23 @@
           "inverter_model": "Model uploading to /i.php",
           "listen_port": "Listener port",
           "forward_upstream": "Relay uploads to the NEP cloud",
-          "upstream_host": "NEP cloud address"
+          "upstream_host": "NEP cloud address",
+          "listen_bdnz": "Listen for a BDNZ-WIFI export limiter"
         },
         "data_description": {
           "inverter_model": "The BDM-400 and BDM-800 both upload to /i.php in the same format but with different scales; pick the one you have. The BDM-1200-LV uploads to /t.php and is recognised by itself.",
           "listen_port": "Port for a separate listener, or 0 for none. Home Assistant's own web server receives the uploads when it serves port 80; otherwise the listener needs port 80, or a port that your router forwards the inverter's port 80 traffic to.",
           "forward_upstream": "Also send every upload to the NEP cloud, so the NEP app keeps showing your production.",
-          "upstream_host": "Where relayed uploads go. Keep {cloud_host} unless Home Assistant's own DNS also points that name at Home Assistant; then enter the cloud's IP address instead."
+          "upstream_host": "Where relayed uploads go. Keep {cloud_host} unless Home Assistant's own DNS also points that name at Home Assistant; then enter the cloud's IP address instead.",
+          "listen_bdnz": "Receive the reading that an NEP BDNZ-WIFI export limiter broadcasts on your network on UDP port 8900, and add the limiter as a device. Home Assistant must be on the same network as the limiter; nothing needs to be redirected."
         }
       }
     },
     "error": {
       "port_is_home_assistant": "Home Assistant's own web server uses this port and already receives the uploads on it. Enter 0 for no listener.",
       "port_unavailable": "Another program is using this port.",
-      "invalid_host": "Enter a host name or an IP address."
+      "invalid_host": "Enter a host name or an IP address.",
+      "bdnz_port_unavailable": "Another program is using UDP port 8900, where the limiter broadcasts."
     },
     "abort": {
       "single_instance_allowed": "NEP Local is already set up; one entry receives the uploads of every inverter."
@@ -36,20 +39,23 @@
           "inverter_model": "Model uploading to /i.php",
           "listen_port": "Listener port",
           "forward_upstream": "Relay uploads to the NEP cloud",
-          "upstream_host": "NEP cloud address"
+          "upstream_host": "NEP cloud address",
+          "listen_bdnz": "Listen for a BDNZ-WIFI export limiter"
         },
         "data_description": {
           "inverter_model": "The BDM-400 and BDM-800 both upload to /i.php in the same format but with different scales; pick the one you have. The BDM-1200-LV uploads to /t.php and is recognised by itself.",
           "listen_port": "Port for a separate listener, or 0 for none. Home Assistant's own web server receives the uploads when it serves port 80; otherwise the listener needs port 80, or a port that your router forwards the inverter's port 80 traffic to.",
           "forward_upstream": "Also send every upload to the NEP cloud, so the NEP app keeps showing your production.",
-          "upstream_host": "Where relayed uploads go. Keep {cloud_host} unless Home Assistant's own DNS also points that name at Home Assistant; then enter the cloud's IP address instead."
+          "upstream_host": "Where relayed uploads go. Keep {cloud_host} unless Home Assistant's own DNS also points that name at Home Assistant; then enter the cloud's IP address instead.",
+          "listen_bdnz": "Receive the reading that an NEP BDNZ-WIFI export limiter broadcasts on your network on UDP port 8900, and add the limiter as a device. Home Assistant must be on the same network as the limiter; nothing needs to be redirected."
         }
       }
     },
     "error": {
       "port_is_home_assistant": "Home Assistant's own web server uses this port and already receives the uploads on it. Enter 0 for no listener.",
       "port_unavailable": "Another program is using this port.",
-      "invalid_host": "Enter a host name or an IP address."
+      "invalid_host": "Enter a host name or an IP address.",
+      "bdnz_port_unavailable": "Another program is using UDP port 8900, where the limiter broadcasts."
     }
   },
   "selector": {
@@ -61,6 +67,11 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "online": {
+        "name": "Online"
+      }
+    },
     "sensor": {
       "ac_power": {
         "name": "Power"
@@ -113,12 +124,18 @@
       },
       "last_upload": {
         "name": "Last upload"
+      },
+      "export_limit": {
+        "name": "Export limit"
       }
     }
   },
   "exceptions": {
     "listen_failed": {
       "message": "Cannot listen for inverter uploads on port {port}: {error}"
+    },
+    "bdnz_listen_failed": {
+      "message": "Cannot listen for the BDNZ-WIFI export limiter on UDP port {port}: {error}"
     }
   },
   "issues": {

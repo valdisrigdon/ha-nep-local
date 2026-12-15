@@ -20,7 +20,7 @@ from .api import Endpoint
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
-    from .coordinator import InverterReading
+    from .coordinator import BdnzCoordinator, BdnzReading, InverterReading
     from .data import NepLocalConfigEntry
 
 TO_REDACT = {"serial_number", "serial_hex", "bdnz_id"}
@@ -67,6 +67,24 @@ def _reading(reading: InverterReading) -> dict[str, Any]:
     }
 
 
+def _limiter(bdnz_hex: str, reading: BdnzReading) -> dict[str, Any]:
+    return {
+        "bdnz": partial_redact(bdnz_hex, unmasked_prefix=2, unmasked_suffix=2),
+        "control_value": reading.control_value,
+        "online": reading.online,
+        "last_seen": reading.last_seen.isoformat(),
+    }
+
+
+def _bdnz(coordinator: BdnzCoordinator | None) -> dict[str, Any] | None:
+    if coordinator is None:
+        return None
+    return {
+        "broadcasts": asdict(coordinator.stats),
+        "limiters": [_limiter(bdnz_hex, reading) for bdnz_hex, reading in (coordinator.data or {}).items()],
+    }
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant,
     entry: NepLocalConfigEntry,
@@ -75,8 +93,9 @@ async def async_get_config_entry_diagnostics(
     Return diagnostics for a config entry.
 
     Returns:
-        The entry's options, where uploads arrive, the upload and relay counters, and each inverter's latest
-        reading with the serial number and BDNZ-WIFI device ID masked.
+        The entry's options, where uploads arrive, the upload and relay counters, each inverter's latest reading
+        with the serial number and BDNZ-WIFI device ID masked, and, when listening for BDNZ-WIFI export limiters, the
+        broadcast counters and each limiter's latest reading with its ID masked; None otherwise.
 
     """
     runtime = entry.runtime_data
@@ -94,7 +113,9 @@ async def async_get_config_entry_diagnostics(
             "listener_port": runtime.listener.port if runtime.listener is not None else None,
             "iphp_model": coordinator.iphp_model,
             "relay_host": coordinator.relay.host if coordinator.relay is not None else None,
+            "bdnz_port": runtime.bdnz_listener.port if runtime.bdnz_listener is not None else None,
         },
         "uploads": asdict(coordinator.stats),
         "inverters": [async_redact_data(_reading(reading), TO_REDACT) for reading in (coordinator.data or {}).values()],
+        "bdnz": _bdnz(runtime.bdnz),
     }

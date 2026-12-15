@@ -10,7 +10,7 @@ from .validators import suggested_listen_port, validate_options
 
 
 class NepLocalOptionsFlow(config_entries.OptionsFlowWithReload):
-    """Edit the model, the listener port and the relay settings."""
+    """Edit the model, the listener port, the relay settings and the BDNZ-WIFI option."""
 
     async def async_step_init(
         self,
@@ -26,7 +26,9 @@ class NepLocalOptionsFlow(config_entries.OptionsFlowWithReload):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            options, errors = await validate_options(self.hass, user_input, own_port=self._listener_port())
+            options, errors = await validate_options(
+                self.hass, user_input, own_port=self._listener_port(), own_bdnz=self._holds_bdnz_port()
+            )
             if not errors:
                 return self.async_create_entry(title="", data=options)
 
@@ -51,6 +53,18 @@ class NepLocalOptionsFlow(config_entries.OptionsFlowWithReload):
             return None
         listener = self.config_entry.runtime_data.listener
         return listener.port if listener is not None else None
+
+    def _holds_bdnz_port(self) -> bool:
+        """
+        Tell whether the entry listens for the BDNZ-WIFI broadcast; the port is released and taken again on reload.
+
+        Returns:
+            True when the entry is loaded with its broadcast listener running.
+
+        """
+        if self.config_entry.state is not config_entries.ConfigEntryState.LOADED:
+            return False
+        return self.config_entry.runtime_data.bdnz_listener is not None
 
 
 __all__ = ["NepLocalOptionsFlow"]

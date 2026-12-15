@@ -17,10 +17,12 @@ custom_components/nep_local/
 ├── api/                     # The protocol; no Home Assistant import
 │   ├── protocol.py          # Decoder for /i.php and /t.php, the time-sync reply
 │   ├── bdnz.py              # Decoder for the BDNZ-WIFI export limiter's UDP broadcast
+│   ├── broadcast_listener.py # UDP listener on port 8900 for that broadcast
 │   ├── listener.py          # aiohttp server for when Home Assistant does not serve port 80
 │   └── upstream.py          # Raw-TCP relay to the NEP cloud, with the loop guard
 ├── coordinator/
 │   ├── base.py              # Push coordinator: latest reading per serial, relay, availability clock
+│   ├── bdnz.py              # BDNZ-WIFI coordinator: every broadcast in, one mean per minute out
 │   └── view.py              # POST /i.php and /t.php on Home Assistant's own web server
 ├── config_flow_handler/
 │   ├── config_flow.py       # The user step; answers are stored as options
@@ -28,8 +30,11 @@ custom_components/nep_local/
 │   ├── schemas/options.py   # The shared probatio schema
 │   └── validators/options.py # Port and address checks
 ├── entity/base.py           # One inverter, one device; availability from the coordinator
+├── entity/bdnz.py           # One BDNZ-WIFI export limiter, one device
+├── binary_sensor/__init__.py # The limiter's Online sensor
 ├── sensor/
 │   ├── __init__.py          # Adds sensors per inverter, from the device registry and as new serials appear
+│   ├── bdnz.py              # The limiter's Export limit sensor
 │   ├── descriptions.py      # Sensor descriptions per upload format
 │   └── entity.py            # The sensor entity
 └── translations/en.json
@@ -89,6 +94,12 @@ A BDM-1200-LV names its site's BDNZ-WIFI export limiter in every upload (`Teleme
 identifier `bdnz_<id>` (`entity.bdnz_identifier`) exists in the same entry, the inverter's device is shown as
 connected via it; the sensor platform checks on every coordinator update, so the order in which the two devices
 appear does not matter, and the device registry keeps the link from then on.
+
+With the BDNZ-WIFI option on, `api/broadcast_listener.py` holds UDP port 8900 and hands every datagram to the
+`BdnzCoordinator`, which decodes it and collects the control value per limiter. Its one-minute update publishes each
+limiter's mean, rounded to the value's step of 4, and whether it broadcast within the last 10 seconds; a limiter's
+first broadcast is published at once, so its device appears without delay. Updating the entities per broadcast would
+write about 8,000 states a day; once a minute it is about 1,000.
 
 ## AI Agent Context
 

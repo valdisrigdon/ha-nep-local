@@ -6,16 +6,20 @@ the registry, and its sensors are created again at startup from that device, bef
 history and dashboards carry on across restarts and nights. What each sensor shows until then is in its description
 (WhenQuiet in entity.py). Each inverter also gets a "Last upload" sensor (last_upload.py). An inverter that names a
 BDNZ-WIFI export limiter is linked to the limiter's device once that device exists (entity/base.py).
+
+With the BDNZ-WIFI option on, each export limiter gets an "Export limit" sensor (bdnz.py), added the same way: from
+the device registry at startup, and as a new limiter's first broadcast arrives.
 """
 
 from typing import TYPE_CHECKING
 
 from custom_components.nep_local.api import Endpoint, InverterModel
 from custom_components.nep_local.const import DOMAIN
-from custom_components.nep_local.entity import async_link_inverter_to_bdnz
+from custom_components.nep_local.entity import async_link_inverter_to_bdnz, registered_bdnz_ids
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 
+from .bdnz import EXPORT_LIMIT, NepLocalBdnzExportLimitSensor
 from .descriptions import BY_ENDPOINT
 from .entity import NepLocalSensor
 from .last_upload import LAST_UPLOAD, NepLocalLastUploadSensor
@@ -35,7 +39,7 @@ async def async_setup_entry(
     entry: NepLocalConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the sensors of every known inverter, and of each new one as its first upload arrives."""
+    """Set up the sensors of every known inverter and limiter, and of each new one as it is first heard from."""
     coordinator = entry.runtime_data.coordinator
     known: set[str] = set()
 
@@ -67,6 +71,20 @@ async def async_setup_entry(
 
     add_new_inverters()
     entry.async_on_unload(coordinator.async_add_listener(add_new_inverters))
+
+    if (bdnz := entry.runtime_data.bdnz) is None:
+        return
+    known_limiters: set[str] = set()
+
+    @callback
+    def add_limiters(bdnz_ids: list[str]) -> None:
+        new = [bdnz_hex for bdnz_hex in bdnz_ids if bdnz_hex not in known_limiters]
+        known_limiters.update(new)
+        async_add_entities(NepLocalBdnzExportLimitSensor(bdnz, EXPORT_LIMIT, bdnz_hex) for bdnz_hex in new)
+
+    add_limiters(registered_bdnz_ids(hass, entry.entry_id))
+    add_limiters(list(bdnz.data or {}))
+    entry.async_on_unload(bdnz.async_add_listener(lambda: add_limiters(list(bdnz.data or {}))))
 
 
 def _registered_inverters(

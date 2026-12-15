@@ -1,5 +1,6 @@
 """Tests for the config entry diagnostics."""
 
+from collections.abc import Callable
 from datetime import datetime
 import json
 from unittest.mock import AsyncMock
@@ -79,3 +80,37 @@ async def test_diagnostics_report_relay_failures(
         "last_rejection": "/i.php: payload too short: expected 45 bytes, got 5",
         "last_relay_error": "cannot connect to 203.0.113.7:80",
     }
+
+
+async def test_diagnostics_report_limiters_with_their_id_masked(
+    hass: HomeAssistant,
+    hass_client: ClientSessionGenerator,
+    init_bdnz: MockConfigEntry,
+    bdnz_broadcast: Callable[..., bytes],
+) -> None:
+    coordinator = init_bdnz.runtime_data.bdnz
+    assert coordinator is not None
+    coordinator.async_handle_datagram(bdnz_broadcast(1536))
+    coordinator.async_handle_datagram(b"noise")
+
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, init_bdnz)
+
+    assert diagnostics["receiving"]["bdnz_port"] == init_bdnz.runtime_data.bdnz_listener.port  # type: ignore[union-attr]
+    assert diagnostics["bdnz"]["broadcasts"]["accepted"] == 1
+    assert diagnostics["bdnz"]["broadcasts"]["rejected"] == 1
+    [limiter] = diagnostics["bdnz"]["limiters"]
+    assert limiter["bdnz"] == "fe***ce"
+    assert limiter["control_value"] == 1536
+    assert limiter["online"] is True
+    text = json.dumps(diagnostics)
+    for secret in ("feedface", "cefaedfe", str(0xFEEDFACE)):
+        assert secret not in text
+
+
+async def test_diagnostics_without_the_bdnz_option(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator, init_integration: MockConfigEntry
+) -> None:
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, init_integration)
+
+    assert diagnostics["bdnz"] is None
+    assert diagnostics["receiving"]["bdnz_port"] is None

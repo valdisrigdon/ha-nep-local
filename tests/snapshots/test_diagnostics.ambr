@@ -1,11 +1,13 @@
 # serializer version: 1
 # name: test_diagnostics_match_snapshot
   dict({
+    'bdnz': None,
     'entry': dict({
       'minor_version': 1,
       'options': dict({
         'forward_upstream': False,
         'inverter_model': 'bdm-400',
+        'listen_bdnz': False,
         'listen_port': 0,
         'upstream_host': 'www.nepviewer.net',
       }),
@@ -89,6 +91,7 @@
       }),
     ]),
     'receiving': dict({
+      'bdnz_port': None,
       'home_assistant_port': 8123,
       'iphp_model': 'BDM-400',
       'listener_port': None,

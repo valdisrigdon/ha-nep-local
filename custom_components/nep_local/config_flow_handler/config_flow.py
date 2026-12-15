@@ -36,7 +36,7 @@ class NepLocalConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         user_input: dict[str, Any] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """
-        Ask which model uploads to /i.php, where to listen, and whether to relay to the cloud.
+        Ask about the model, the listener, the relay, and a BDNZ-WIFI export limiter.
 
         The answers are stored as options, so the options flow edits the same values later.
 

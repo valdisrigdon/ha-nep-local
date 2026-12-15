@@ -1,7 +1,7 @@
 """
 Runtime data types for nep_local.
 
-Access pattern: entry.runtime_data.coordinator / entry.runtime_data.listener
+Access pattern: entry.runtime_data.coordinator / entry.runtime_data.listener / entry.runtime_data.bdnz
 """
 
 from dataclasses import dataclass
@@ -11,8 +11,8 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.loader import Integration
 
-    from .api import UploadListener
-    from .coordinator import NepLocalDataUpdateCoordinator
+    from .api import BroadcastListener, UploadListener
+    from .coordinator import BdnzCoordinator, NepLocalDataUpdateCoordinator
 
 
 type NepLocalConfigEntry = ConfigEntry[NepLocalData]
@@ -25,3 +25,6 @@ class NepLocalData:
     coordinator: NepLocalDataUpdateCoordinator
     integration: Integration
     listener: UploadListener | None = None
+    bdnz: BdnzCoordinator | None = None
+    """The BDNZ-WIFI coordinator, when listening for the export limiter's broadcast is on."""
+    bdnz_listener: BroadcastListener | None = None
