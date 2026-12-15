@@ -38,6 +38,8 @@ broker, and no add-on.
   its first upload
 - **The NEP app keeps working if you want it to**: uploads can be relayed to the NEP cloud unchanged
 - **Keeps the inverter's clock set**: every upload is answered with Home Assistant's local time, as the cloud would
+- **BDNZ-WIFI export limiter, optionally**: its broadcast on your network becomes an export limit sensor, with no
+  redirection needed
 
 | Model       | Upload   | Sensors                                                                                    |
 | ----------- | -------- | ------------------------------------------------------------------------------------------ |
@@ -84,12 +86,13 @@ If you prefer not to use the Marketplace:
 
 Or go to **Settings** → **Devices & Services** → **+ Add Integration** and search for "NEP Local". The form asks:
 
-| Field                          | What to enter                                                                                      |
-| ------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Model uploading to /i.php      | BDM-400 or BDM-800. The BDM-1200-LV uploads to `/t.php` and is recognised without this.            |
-| Listener port                  | 0 when Home Assistant serves port 80 (the form suggests it); otherwise 80. See Step 3.             |
-| Relay uploads to the NEP cloud | On to keep the NEP app up to date as well.                                                         |
-| NEP cloud address              | Keep `www.nepviewer.net`, unless Home Assistant's own DNS also points that name at Home Assistant. |
+| Field                                 | What to enter                                                                                      |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Model uploading to /i.php             | BDM-400 or BDM-800. The BDM-1200-LV uploads to `/t.php` and is recognised without this.            |
+| Listener port                         | 0 when Home Assistant serves port 80 (the form suggests it); otherwise 80. See Step 3.             |
+| Relay uploads to the NEP cloud        | On to keep the NEP app up to date as well.                                                         |
+| NEP cloud address                     | Keep `www.nepviewer.net`, unless Home Assistant's own DNS also points that name at Home Assistant. |
+| Listen for a BDNZ-WIFI export limiter | On if you have an NEP BDNZ-WIFI on the same network as Home Assistant.                             |
 
 ### Step 3: Send the Uploads to Home Assistant
 
@@ -144,6 +147,10 @@ Each inverter is a device named `NEP <model> <serial>`, for example `NEP BDM-120
 | Internal voltage           | all         | Disabled by default: an internal value, **not** grid voltage                          |
 | DC current channel 1 and 2 | /i.php      | Disabled by default: which byte is which channel is not confirmed                     |
 | Reactive power             | /i.php      | Disabled by default: almost certainly not reactive power                              |
+
+A BDNZ-WIFI export limiter, with its option on, is a device named `NEP BDNZ-WIFI <id>` with two entities: **Export
+limit**, the unitless value it broadcasts to the inverters, averaged over each minute, and **Online** (diagnostic). A
+BDM-1200-LV shows as connected via its limiter. See [Configuration](docs/user/CONFIGURATION.md#bdnz-wifi-export-limiter).
 
 Once an inverter misses about three uploads (15 minutes for the BDM-1200-LV, 50 for the others), which is normal at
 night, its sensors show what is true of a sleeping inverter: **Power** reads 0 W, **Energy today** keeps the day's

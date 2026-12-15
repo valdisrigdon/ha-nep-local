@@ -32,6 +32,9 @@
       },
       "last_upload": {
         "default": "mdi:upload-network-outline"
+      },
+      "export_limit": {
+        "default": "mdi:transmission-tower-export"
       }
     }
   }

@@ -5,6 +5,8 @@ The inverter posts each reading to `http://www.nepviewer.net/i.php` or `/t.php`.
 Assistant (a DNS override for the inverter) delivers the uploads here instead: to Home Assistant's own web server
 when it serves port 80, otherwise to a listener this integration opens on a port of the user's choosing.
 
+Optionally, it also listens on UDP port 8900 for the broadcast of a BDNZ-WIFI export limiter on the same network.
+
 For more details about this integration, please refer to:
 https://github.com/valdisrigdon/ha-nep-local
 """
@@ -17,9 +19,9 @@ from homeassistant.helpers import issue_registry as ir
 import homeassistant.helpers.config_validation as cv
 from homeassistant.loader import async_get_loaded_integration
 
-from .api import ListenerError, UploadListener
-from .const import CONF_LISTEN_PORT, DOMAIN
-from .coordinator import ISSUE_UPSTREAM_LOOP, NepLocalDataUpdateCoordinator, NepLocalUploadView
+from .api import BDNZ_BROADCAST_PORT, BroadcastListener, ListenerError, UploadListener
+from .const import CONF_LISTEN_BDNZ, CONF_LISTEN_PORT, DEFAULT_LISTEN_BDNZ, DOMAIN
+from .coordinator import ISSUE_UPSTREAM_LOOP, BdnzCoordinator, NepLocalDataUpdateCoordinator, NepLocalUploadView
 from .data import NepLocalData
 
 if TYPE_CHECKING:
@@ -28,7 +30,7 @@ if TYPE_CHECKING:
 
     from .data import NepLocalConfigEntry
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -52,10 +54,10 @@ async def async_setup_entry(
     entry: NepLocalConfigEntry,
 ) -> None:
     """
-    Set up a config entry: start the listener if one is configured, then forward the platforms.
+    Set up a config entry: start the listeners that are configured, then forward the platforms.
 
     Raises:
-        ConfigEntryNotReady: If the listener's port cannot be opened; Home Assistant retries later.
+        ConfigEntryNotReady: If a listener's port cannot be opened; Home Assistant retries later.
 
     """
     # A loop is only known once a relay fails, and the options may have changed since; the next relay raises it again.
@@ -75,13 +77,32 @@ async def async_setup_entry(
             ) from err
         entry.async_on_unload(listener.async_stop)
 
+    bdnz: BdnzCoordinator | None = None
+    bdnz_listener: BroadcastListener | None = None
+    if entry.options.get(CONF_LISTEN_BDNZ, DEFAULT_LISTEN_BDNZ):
+        bdnz = BdnzCoordinator(hass, entry)
+        bdnz_listener = BroadcastListener(bdnz.async_handle_datagram, BDNZ_BROADCAST_PORT)
+        try:
+            await bdnz_listener.async_start()
+        except ListenerError as err:
+            raise ConfigEntryNotReady(
+                translation_domain=DOMAIN,
+                translation_key="bdnz_listen_failed",
+                translation_placeholders={"port": str(BDNZ_BROADCAST_PORT), "error": str(err.__cause__ or err)},
+            ) from err
+        entry.async_on_unload(bdnz_listener.async_stop)
+
     entry.runtime_data = NepLocalData(
         coordinator=coordinator,
         integration=async_get_loaded_integration(hass, entry.domain),
         listener=listener,
+        bdnz=bdnz,
+        bdnz_listener=bdnz_listener,
     )
 
     await coordinator.async_config_entry_first_refresh()
+    if bdnz is not None:
+        await bdnz.async_config_entry_first_refresh()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -90,5 +111,5 @@ async def async_unload_entry(
     hass: HomeAssistant,
     entry: NepLocalConfigEntry,
 ) -> None:
-    """Unload a config entry; the listener closes its port through the entry's unload callbacks."""
+    """Unload a config entry; the listeners close their ports through the entry's unload callbacks."""
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)

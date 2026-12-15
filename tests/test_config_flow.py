@@ -12,6 +12,7 @@ from custom_components.nep_local import async_setup_entry
 from custom_components.nep_local.const import (
     CONF_FORWARD_UPSTREAM,
     CONF_INVERTER_MODEL,
+    CONF_LISTEN_BDNZ,
     CONF_LISTEN_PORT,
     CONF_UPSTREAM_HOST,
     DOMAIN,
@@ -29,13 +30,17 @@ DEFAULT_OPTIONS: dict[str, Any] = {
     CONF_LISTEN_PORT: 0,
     CONF_FORWARD_UPSTREAM: False,
     CONF_UPSTREAM_HOST: "www.nepviewer.net",
+    CONF_LISTEN_BDNZ: False,
 }
 USER_INPUT: dict[str, Any] = {
     CONF_INVERTER_MODEL: "bdm-800",
     CONF_LISTEN_PORT: 0.0,  # The number selector submits a float.
     CONF_FORWARD_UPSTREAM: True,
     CONF_UPSTREAM_HOST: "  WWW.NepViewer.net ",
+    CONF_LISTEN_BDNZ: False,
 }
+VALIDATED_BDNZ_PORT = "custom_components.nep_local.config_flow_handler.validators.options.BDNZ_BROADCAST_PORT"
+LISTENED_BDNZ_PORT = "custom_components.nep_local.BDNZ_BROADCAST_PORT"
 
 
 @pytest.fixture
@@ -80,6 +85,7 @@ async def test_form_suggests_a_listener_only_where_needed(hass: HomeAssistant, s
         CONF_LISTEN_PORT: suggested,
         CONF_FORWARD_UPSTREAM: False,
         CONF_UPSTREAM_HOST: "www.nepviewer.net",
+        CONF_LISTEN_BDNZ: False,
     }
 
 
@@ -99,6 +105,7 @@ async def test_creates_the_entry_with_normalised_options(hass: HomeAssistant) ->
         CONF_LISTEN_PORT: 0,
         CONF_FORWARD_UPSTREAM: True,
         CONF_UPSTREAM_HOST: "www.nepviewer.net",
+        CONF_LISTEN_BDNZ: False,
     }
     assert isinstance(entry.options[CONF_LISTEN_PORT], int)
 
@@ -254,3 +261,80 @@ async def test_options_of_an_entry_waiting_to_retry(hass: HomeAssistant, held_po
     assert refused["errors"] == {CONF_LISTEN_PORT: "port_unavailable"}
     assert accepted["type"] is FlowResultType.CREATE_ENTRY
     assert entry.state is ConfigEntryState.LOADED
+
+
+@pytest.fixture
+def held_udp_port() -> Iterator[int]:
+    """Return a UDP port another program holds."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as holder:
+        holder.bind(("", 0))
+        yield holder.getsockname()[1]
+
+
+@pytest.mark.usefixtures("socket_enabled")
+async def test_refuses_the_bdnz_option_when_its_port_is_taken(hass: HomeAssistant, held_udp_port: int) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with patch(VALIDATED_BDNZ_PORT, held_udp_port):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {**USER_INPUT, CONF_LISTEN_BDNZ: True}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_LISTEN_BDNZ: "bdnz_port_unavailable"}
+
+
+@pytest.mark.usefixtures("socket_enabled", "mock_relay")
+async def test_accepts_the_bdnz_option_when_its_port_is_free(hass: HomeAssistant) -> None:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind(("", 0))
+        port = probe.getsockname()[1]
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    with patch(VALIDATED_BDNZ_PORT, port), patch(LISTENED_BDNZ_PORT, port):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {**USER_INPUT, CONF_LISTEN_BDNZ: True}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    entry = result["result"]
+    assert entry.options[CONF_LISTEN_BDNZ] is True
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.runtime_data.bdnz_listener is not None
+    assert entry.runtime_data.bdnz_listener.port == port
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.usefixtures("socket_enabled", "mock_relay")
+async def test_options_keep_the_bdnz_listeners_own_port(hass: HomeAssistant) -> None:
+    """The broadcast listener holds UDP 8900 while the options are edited; that does not make it unavailable."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind(("", 0))
+        port = probe.getsockname()[1]
+    entry = MockConfigEntry(domain=DOMAIN, title="NEP Local", options={**DEFAULT_OPTIONS, CONF_LISTEN_BDNZ: True})
+    entry.add_to_hass(hass)
+    with patch(VALIDATED_BDNZ_PORT, port), patch(LISTENED_BDNZ_PORT, port):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**DEFAULT_OPTIONS, CONF_LISTEN_BDNZ: True, CONF_FORWARD_UPSTREAM: True}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.state is ConfigEntryState.LOADED
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.usefixtures("socket_enabled", "mock_relay")
+async def test_setup_retries_when_the_bdnz_port_is_taken(hass: HomeAssistant, held_udp_port: int) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, title="NEP Local", options={**DEFAULT_OPTIONS, CONF_LISTEN_BDNZ: True})
+    entry.add_to_hass(hass)
+    with patch(LISTENED_BDNZ_PORT, held_udp_port):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.reason is not None
+    assert f"UDP port {held_udp_port}" in entry.reason

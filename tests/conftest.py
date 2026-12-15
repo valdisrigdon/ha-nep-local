@@ -1,6 +1,6 @@
 """Shared fixtures for the nep_local tests."""
 
-from collections.abc import Generator
+from collections.abc import AsyncIterator, Callable, Generator
 import logging
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -14,6 +14,7 @@ from custom_components.nep_local.api.upstream import RelayResult, UpstreamRelay
 from custom_components.nep_local.const import (
     CONF_FORWARD_UPSTREAM,
     CONF_INVERTER_MODEL,
+    CONF_LISTEN_BDNZ,
     CONF_LISTEN_PORT,
     CONF_UPSTREAM_HOST,
     DOMAIN,
@@ -25,6 +26,7 @@ DEFAULT_OPTIONS: dict[str, Any] = {
     CONF_LISTEN_PORT: 0,
     CONF_FORWARD_UPSTREAM: False,
     CONF_UPSTREAM_HOST: UPSTREAM_HOST,
+    CONF_LISTEN_BDNZ: False,
 }
 
 
@@ -132,3 +134,66 @@ async def inverters(
         assert response.status == 200
     await hass.async_block_till_done()
     return init_integration
+
+
+BDNZ_PORT = "custom_components.nep_local.BDNZ_BROADCAST_PORT"
+
+
+def _bdnz_broadcast(value: int, bdnz_id: int = 0xFEEDFACE) -> bytes:
+    """
+    Build a BDNZ-WIFI broadcast as PROTOCOL.md section 8.6 lays it out, with the constant bytes as captured.
+
+    Returns:
+        The 30-byte frame with both checksums.
+
+    """
+    body = (
+        bytes.fromhex("7917004015000000aaaaaaaa00001600aaaaaaaa")
+        + bdnz_id.to_bytes(4, "little")
+        + value.to_bytes(2, "little")
+        + ((value + 0x593D) & 0xFFFF).to_bytes(2, "little")
+    )
+    total = sum(body[1:]) & 0xFF
+    parity = 0
+    for byte in body[1:]:
+        parity ^= byte
+    return body + bytes([total, parity])
+
+
+type BroadcastFactory = Callable[..., bytes]
+"""Builds a BDNZ-WIFI broadcast from a control value and, optionally, a device ID (default 0xFEEDFACE)."""
+
+
+@pytest.fixture
+def bdnz_broadcast() -> BroadcastFactory:
+    """
+    Return a builder of BDNZ-WIFI broadcasts.
+
+    Returns:
+        A function of the control value and an optional `bdnz_id`.
+
+    """
+    return _bdnz_broadcast
+
+
+@pytest.fixture
+async def init_bdnz(
+    hass: HomeAssistant,
+    mock_relay: AsyncMock,
+    socket_enabled: None,
+) -> AsyncIterator[MockConfigEntry]:
+    """
+    Set up the integration with the BDNZ-WIFI option on, its listener on a free port of 127.0.0.1's choosing.
+
+    Broadcasts are fed to the coordinator directly with `entry.runtime_data.bdnz.async_handle_datagram`.
+
+    Yields:
+        The loaded config entry.
+
+    """
+    entry = MockConfigEntry(domain=DOMAIN, title="NEP Local", options={**DEFAULT_OPTIONS, CONF_LISTEN_BDNZ: True})
+    entry.add_to_hass(hass)
+    with patch(BDNZ_PORT, 0):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        yield entry

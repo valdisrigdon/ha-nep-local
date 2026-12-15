@@ -9,10 +9,12 @@ from custom_components.nep_local.api import UPSTREAM_HOST
 from custom_components.nep_local.const import (
     CONF_FORWARD_UPSTREAM,
     CONF_INVERTER_MODEL,
+    CONF_LISTEN_BDNZ,
     CONF_LISTEN_PORT,
     CONF_UPSTREAM_HOST,
     DEFAULT_FORWARD_UPSTREAM,
     DEFAULT_INVERTER_MODEL,
+    DEFAULT_LISTEN_BDNZ,
     IPHP_MODELS,
 )
 from homeassistant.helpers import selector
@@ -60,6 +62,10 @@ def get_options_schema(defaults: Mapping[str, Any], *, listen_port: int) -> prob
                 CONF_UPSTREAM_HOST,
                 default=defaults.get(CONF_UPSTREAM_HOST, UPSTREAM_HOST),
             ): selector.TextSelector(),
+            probatio.Required(
+                CONF_LISTEN_BDNZ,
+                default=defaults.get(CONF_LISTEN_BDNZ, DEFAULT_LISTEN_BDNZ),
+            ): selector.BooleanSelector(),
         },
     )
 
