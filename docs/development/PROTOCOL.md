@@ -252,7 +252,8 @@ Gateway field `00 00 0f 0f 0f 0f 00 00`; serial `cafef00d`; power raw 30000 → 
 NEP's BDNZ-WIFI-2 is a Wi-Fi gateway sold with NEP microinverters for monitoring and export limiting. It measures the
 household's supply with its own current clamps and has two outputs:
 
-- an MQTT connection to the NEP cloud, carrying a meter report every 5 minutes (8.4, 8.5), and
+- an MQTT connection to the NEP cloud, carrying a meter report every 5 minutes (8.4, 8.5) and, from the cloud, report
+  requests and the export-control setting (8.8), and
 - a UDP broadcast on the local network about every 1.8 seconds, carrying one control value for the inverters (8.6).
 
 **Sources.** One gateway at one site: a North American 120/240 V split-phase service with one BDM-1200-LV.
@@ -260,11 +261,14 @@ Captures taken by the maintainer on 14 and 15 December 2026:
 
 - 2 h 24 min at the router (14 December, 14:07–16:31), with the inverter at 0–35 W and sunset during the capture;
 - 10 minutes at the router across a gateway power-cycle and a load test (oven and kettle on, then off);
-- 26 minutes at the gateway's Wi-Fi access point, with an oven on for 6 minutes and a hair dryer for 2 minutes.
+- 26 minutes at the gateway's Wi-Fi access point, with an oven on for 6 minutes and a hair dryer for 2 minutes;
+- two captures of 2–3 minutes at the access point on 16 December, while the export-control setting was changed in the
+  NEP app: off, on at 500 W, 2,000 W and 0 W; then on at 500 W, off, and on at 0 W, opening the gateway's page in
+  the app between changes.
 
 Decoded values were compared with a Sense whole-home energy monitor (5-minute mean, minimum and maximum of household
 power and of each leg's voltage) and with the inverter's own uploads. The inverter's UDP ports were probed once.
-In total: 6,813 broadcasts and 8 meter reports.
+In total: 6,813 broadcasts, 15 meter reports and 9 export-control settings.
 
 ### 8.1 Capture notes
 
@@ -291,10 +295,14 @@ These are observations about capturing, not about the protocol:
 
 Every gateway frame uses the framing and both checksums of section 2: start byte `0x79`, a little-endian length word
 at offset 1 equal to the total length minus 7, two command bytes at offsets 3–4, and the sum and exclusive-or
-checksums in the last two bytes. Both checksums matched in every one of the 6,831 gateway and cloud frames captured.
+checksums in the last two bytes. Both checksums matched in every gateway and cloud frame captured.
 
 | Command bytes | Sender  | Length | Content                                        |
 | ------------- | ------- | ------ | ---------------------------------------------- |
+| `00 20`       | cloud   | 15     | Request for a meter report (8.4)               |
+| `00 20`       | gateway | 50     | Meter report on request (8.5)                  |
+| `00 21`       | cloud   | 23     | Export-control setting (8.8)                   |
+| `00 21`       | gateway | 16     | Acknowledgement of a setting                   |
 | `00 22`       | gateway | 50     | Meter report (8.5)                             |
 | `00 22`       | cloud   | 15     | Acknowledgement of a meter report              |
 | `00 55`       | gateway | 27     | Device information, sent once after connecting |
@@ -305,10 +313,12 @@ In the MQTT frames, offsets 5–8 and 9–12 hold two device addresses: from the
 ID; from the cloud, the device ID then `ff ff ff ff`. Reading them as destination and source fits every frame but is
 an interpretation.
 
-The cloud's acknowledgement of a meter report carries nothing after the addresses; its acknowledgement of the device
-information carries one byte, `01`, of unknown meaning. The device-information frame carries
-12 bytes after the addresses, `01 d0 07 55 64 00 01 08 02 02 01 01` in the only one captured; several of them
-repeat constants of the meter report (8.5), which suggests configuration values.
+The cloud's acknowledgement of a meter report and its request for one carry nothing after the addresses. Its
+acknowledgement of the device information, and the gateway's acknowledgement of a setting, carry one byte, `01`,
+which reads as "accepted" but is unconfirmed. The device-information frame carries 12 bytes after the addresses,
+`01 d0 07 55 64 00 01 08 02 02 01 01` in the only one captured. Several of them match the meter report's settings
+fields (8.5): `d0 07` (2000), `55`, `64 00` (the export limit word, 100, while the setting was 0 W) and `02` (export
+control on). That reading is plausible but unconfirmed, as only one such frame was captured.
 
 ### 8.4 Transport: MQTT to the cloud
 
@@ -326,35 +336,42 @@ repeat constants of the meter report (8.5), which suggests configuration values.
   drifts slowly earlier.
 - The cloud answers each publish with a PUBACK and, within about one second, an acknowledgement frame on the download
   topic, which the gateway in turn acknowledges with a PUBACK.
+- When the gateway's page is opened in the NEP app, the cloud sends a report request (`00 20`). The gateway answers
+  within about one second with a meter report tagged `00 20` instead of `00 22`, in the same layout; the cloud sends no
+  acknowledgement frame for it. One request of six went unanswered; the next one, 11 seconds later, was answered.
+- When the export-control setting is changed in the app, the cloud sends it at once (`00 21`, section 8.8), and the
+  gateway acknowledges it within about one second.
 
-### 8.5 Meter report — 50 bytes, command `00 22`
+### 8.5 Meter report — 50 bytes, command `00 22` (or `00 20` on request)
 
 All multi-byte numbers are little-endian. Each report is a single reading taken when it is sent, not an average over
 the 5 minutes: a hair dryer that ran from 12:11 to 12:13 does not appear in the report at 12:13:52.
 
-| Offset | Size | Type     | Meaning                                                 | Confidence |
-| ------ | ---- | -------- | ------------------------------------------------------- | ---------- |
-| 0–4    |      |          | Framing; length word 43, command `00 22`                |            |
-| 5      | 4    |          | `ff ff ff ff`                                           |            |
-| 9      | 4    | unsigned | Device ID                                               | certain    |
-| 13     | 1    |          | Always `01`                                             |            |
-| 14     | 2    | unsigned | Always 2000 (`d0 07`); unknown                          |            |
-| 16     | 2    | see note | Leg 1 (L1) active power, watts                          | confirmed  |
-| 18     | 1    | unsigned | L1 voltage, whole volts                                 | good       |
-| 19     | 1    |          | Always `00`                                             |            |
-| 20     | 1    |          | Always `55` (85); unknown                               |            |
-| 21     | 2    | see note | Leg 2 (L2) active power, watts                          | confirmed  |
-| 23     | 1    | unsigned | L2 voltage, whole volts                                 | good       |
-| 24     | 2    | see note | Total active power, watts; equals L1 + L2 to within 1 W | confirmed  |
-| 26     | 2    | unsigned | Slowly rising counter (below); unknown                  |            |
-| 28     | 2    |          | Always zero                                             |            |
-| 30     | 2    | unsigned | Probably L1 current: raw ÷ 100 = amperes                | probable   |
-| 32     | 2    | unsigned | Probably L2 current: raw ÷ 100 = amperes                | probable   |
-| 34     | 1    |          | Always 100 (`64`); unknown                              |            |
-| 35     | 6    |          | Always zero                                             |            |
-| 41     | 2    | unsigned | Grid frequency: raw ÷ 100 = Hz                          | good       |
-| 43     | 5    |          | Always `64 02 02 01 01`                                 |            |
-| 48     | 2    |          | Checksums                                               |            |
+| Offset | Size | Type     | Meaning                                                   | Confidence |
+| ------ | ---- | -------- | --------------------------------------------------------- | ---------- |
+| 0–4    |      |          | Framing; length word 43, command `00 22`                  |            |
+| 5      | 4    |          | `ff ff ff ff`                                             |            |
+| 9      | 4    | unsigned | Device ID                                                 | certain    |
+| 13     | 1    |          | Always `01`                                               |            |
+| 14     | 2    | unsigned | Always 2000 (`d0 07`), also with export control off (8.8) |            |
+| 16     | 2    | see note | Leg 1 (L1) active power, watts                            | confirmed  |
+| 18     | 1    | unsigned | L1 voltage, whole volts                                   | good       |
+| 19     | 1    |          | Always `00`                                               |            |
+| 20     | 1    |          | Always `55` (85); unknown                                 |            |
+| 21     | 2    | see note | Leg 2 (L2) active power, watts                            | confirmed  |
+| 23     | 1    | unsigned | L2 voltage, whole volts                                   | good       |
+| 24     | 2    | see note | Total active power, watts; equals L1 + L2 to within 1 W   | confirmed  |
+| 26     | 2    | unsigned | Slowly rising counter (below); unknown                    |            |
+| 28     | 2    |          | Always zero                                               |            |
+| 30     | 2    | unsigned | Probably L1 current: raw ÷ 100 = amperes                  | probable   |
+| 32     | 2    | unsigned | Probably L2 current: raw ÷ 100 = amperes                  | probable   |
+| 34     | 2    | unsigned | Stored export limit + 100, watts (8.8)                    | confirmed  |
+| 36     | 5    |          | Always zero                                               |            |
+| 41     | 2    | unsigned | Grid frequency: raw ÷ 100 = Hz                            | good       |
+| 43     | 1    |          | Always 100 (`64`)                                         |            |
+| 44     | 1    | unsigned | Export-control mode: 1 off, 2 on (8.8)                    | confirmed  |
+| 45     | 3    |          | Always `02 01 01`                                         |            |
+| 48     | 2    |          | Checksums                                                 |            |
 
 **Power.** Total power agreed with the reference meter at steady load, reading at or slightly below it (1,812 W
 against a 5-minute mean of 1,830 W and a range of 1,791–1,876 W; 1,458 W against a range of 1,470–1,713 W), and rose to 3,860 W and 3,560 W while an oven was on (the
@@ -372,8 +389,13 @@ active power, as current must be, giving power factors from 0.59 at light load t
 fields are below the active power in raw units under heavy load, which rules out apparent power in volt-amperes.
 Not checked against a clamp meter.
 
-**Counter (offset 26).** 3,163 on 14 December at 14:11, 3,192 on 15 December at 11:23, 3,194 at 12:03. It rose by
-about 1.4 per hour, far too slowly to be household energy in any plausible unit. Unknown.
+**Counter (offset 26).** 3,163 on 14 December at 14:11, 3,192 on 15 December at 11:23, 3,194 at 12:03, 3,251 on
+16 December at 08:55. It rose by 1.4–2.7 per hour, far too slowly to be household energy in any plausible unit.
+Unknown.
+
+**Settings (offsets 14, 34 and 44).** Offset 34 read 100 in every report while the setting was 0 W, 600 after it was
+set to 500 W, and still 600 after export control was turned off; offset 44 changed from 2 to 1 when it was turned
+off. Offset 14 read 2000 throughout, even with export control off. Section 8.8 has the setting command.
 
 ### 8.6 Local broadcast — 30 bytes, command `40 15`
 
@@ -458,4 +480,55 @@ Two consecutive broadcasts at 12:05, oven on: control value `3c 06` = 1,596, the
 ```text
 7917004015000000aaaaaaaa00001600aaaaaaaacefaedfe3c06795f9f6f
 7917004015000000aaaaaaaa00001600aaaaaaaacefaedfe40067d5fa717
+```
+
+### 8.8 Export-control setting — 23 bytes, command `00 21`
+
+The NEP app's export-control setting (off, or on with a limit in watts) reaches the gateway as one frame from the
+cloud, sent the moment the setting is saved. Offsets 5–8 hold the device ID and 9–12 `ff ff ff ff`, as in every
+frame from the cloud (8.3). The 8 bytes of data:
+
+| Offset | Size | Type     | Meaning                                                             |
+| ------ | ---- | -------- | ------------------------------------------------------------------- |
+| 13     | 2    | unsigned | 2000 when turning export control on, 0 when turning it off; unknown |
+| 15     | 1    |          | Always `01`                                                         |
+| 16     | 2    | unsigned | Export limit + 100, watts; `ff ff` when turning export control off  |
+| 18     | 1    |          | Always `00`                                                         |
+| 19     | 1    | unsigned | Mode: 1 off, 2 on                                                   |
+| 20     | 1    |          | Always `00`                                                         |
+| 21     | 2    |          | Checksums                                                           |
+
+Every setting made in the app, with what was sent:
+
+| Setting in the app | Data bytes                | Offset 16 | Mode |
+| ------------------ | ------------------------- | --------- | ---- |
+| Off                | `00 00 01 ff ff 00 01 00` | `ffff`    | 1    |
+| On, 0 W            | `d0 07 01 64 00 00 02 00` | 100       | 2    |
+| On, 500 W          | `d0 07 01 58 02 00 02 00` | 600       | 2    |
+| On, 2,000 W        | `d0 07 01 34 08 00 02 00` | 2,100     | 2    |
+
+- **The limit is sent as the setting plus 100.** All three limits were offset by exactly 100; whether the gateway
+  keeps a 100 W margin or the field is simply encoded that way is unknown.
+- **The gateway applies the setting and reports it.** It acknowledged 8 of the 9 settings with `01` (16 bytes, command
+  `00 21`); the unacknowledged one was a repeat. The next meter report carried the new limit word at offset 34 and the new mode at offset 44 (8.5).
+- **Turning export control off changes only the mode.** The limit word stayed at the previous limit (600) and the
+  report's offset 14 stayed 2000, although the off command sends `ff ff` and 0 for them.
+- **Repeats are harmless as far as seen.** The same 0 W setting arrived three times within 20 seconds, apparently from
+  repeated saves in the app.
+- **Effect on the broadcast (8.6): not yet observed.** During both captures the household drew 2,500–3,600 W, which
+  holds the broadcast at its ceiling whatever the setting.
+
+Worked examples, with the device ID replaced by `0xFEEDFACE` and both checksums recomputed:
+
+```text
+7910000021cefaedfeffffffffd0070158020002001498    setting: on, 500 W (limit word 600)
+7910000021cefaedfeffffffff000001ffff000100e016    setting: off
+7909000021ffffffffcefaedfe01da0e                  gateway's acknowledgement
+7908000020cefaedfeffffffffd70f                    report request
+```
+
+A meter report on request with the 500 W setting in effect (limit word `58 02` = 600 at offset 34, mode `02` at 44):
+
+```text
+792b000020ffffffffcefaedfe01d0077e06780055640378e309b30c0000a4063f04580200000000006d176402020101e238
 ```
