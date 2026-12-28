@@ -100,7 +100,8 @@ job proves less than it looks. What it checks, and why `ignore` is never the fix
 
 `script/architecture-check` enforces a handful of AGENTS.md rules that are source-pattern violations rather than
 runtime behaviour: `EntityDescription` hardcoding `name=`/`icon=` instead of `translation_key`, a banned
-`device_trigger.py`/`device_condition.py`/`device_action.py` file, an unscoped `async_get_device()` call. It resolves
+`device_trigger.py`/`device_condition.py`/`device_action.py` file, an unscoped `async_get_device()` call, and an
+import of Home Assistant or the rest of the integration in `api/` or `logic/`. It resolves
 tracked and untracked, non-ignored integration files with `git ls-files`, not a hardcoded domain, so the same script
 runs unmodified in the template repository and in initialized integrations. It follows common import aliases, local
 subclasses, literal dictionary unpacking, and known `DeviceRegistry` receivers. General `**kwargs`, factories, and
@@ -277,13 +278,15 @@ therefore set in a hook — `script/hooks/develop.pre.sh` for anything `script/d
 
 ## Template sync
 
-A weekly workflow opens a pull request with upstream blueprint changes. It uses `-X theirs`, so **the template version
-wins** on any file both sides changed — the PR is always mergeable, and the diff shows your version being replaced.
-Review before merging.
+A weekly workflow opens a pull request with upstream blueprint changes. It does not merge local changes: with no common
+ancestor and `-X theirs`, **the template version wins wherever a synced file differs**, even one the template has not
+touched. The PR is always mergeable, so only its diff shows what gets reverted. Review before merging.
 
-- To permanently own a file, add it to `.templatesyncignore` (gitignore glob syntax). Do that rather than resolving the
-  same conflict every week.
+- To keep a local change, add the file to `.templatesyncignore` (gitignore glob syntax) and, where an open sync PR
+  already reverts it, restore it on that PR's branch before merging. Restoring without the entry lasts until the next sync.
 - Do not add generated or personal files — untracked files are never touched by sync anyway.
+- A file deleted locally comes back; a file the template deleted stays, except the retired paths
+  `script/prune-blueprint` removes.
 - Workflow files under `.github/workflows/` only sync when a `TEMPLATE_SYNC_TARGET_PAT` secret with `workflows: write`
   exists; otherwise those updates are skipped with a notice in the run summary.
 - A version pin the repository's own bots raised further than the template survives the sync:
